@@ -2610,3 +2610,21 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---- Admin: AI pre-review panel ---- */
+.ai-review { border-inline-start: 3px solid var(--lvl-1); }
+.ai-review-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.ai-review-head .panel-title { margin: 0; }
+.ai-review-summary { display: flex; align-items: baseline; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.ai-review-sub { font-size: 0.9rem; margin: 0.9rem 0 0.35rem; }
+.ai-risk-low { color: var(--lvl-0); background: var(--lvl-0-bg); }
+.ai-risk-medium { color: var(--lvl-1); background: var(--lvl-1-bg); }
+.ai-risk-high { color: var(--lvl-3); background: var(--lvl-3-bg); }
+.ai-issues, .ai-flags { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
+.ai-issue { padding: 0.35rem 0.6rem; border-radius: 6px; border-inline-start: 3px solid var(--lvl-1); background: var(--lvl-1-bg); color: inherit; margin: 0; }
+.ai-issue-info { border-inline-start-color: var(--lvl-0); background: var(--lvl-0-bg); }
+.ai-issue-bad { border-inline-start-color: var(--lvl-3); background: var(--lvl-3-bg); }
+.ai-flag { padding: 0.25rem 0; overflow-wrap: anywhere; }
+.ai-flag-diff { font-weight: 600; }
+.ai-flag-was, .ai-flag-reason, .ai-review-foot { color: var(--text-muted); font-weight: 400; }
+.ai-review-foot { margin-top: 0.6rem; font-size: 0.8rem; }

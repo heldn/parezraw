@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"parezraw/internal/ai"
 	"parezraw/internal/auth"
 	"parezraw/internal/catalog"
 	"parezraw/internal/config"
@@ -72,6 +73,8 @@ func newDeps(ctx context.Context, cfg config.Config) (handlers.Deps, *pgxpool.Po
 		Moderation:    moderation.NewRepo(pool),
 		Metadata:      metadata.NewClient(pool, settingsStore),
 		Posters:       media.NewPosterStore(cfg.DataDir),
+		AI:            ai.NewClient(settingsStore),
+		AICache:       ai.NewCache(pool),
 		DataDir:       cfg.DataDir,
 		AppSecret:     cfg.AppSecret,
 		CookieSecure:  cfg.Env == "production",

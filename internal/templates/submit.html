@@ -150,6 +150,8 @@
           <label class="field-label" for="sub-synopsis-ckb">{{.T "submit.synopsis_ckb"}}</label>
           {{if .HasTranslate}}
             <button type="button" class="btn btn-secondary btn-sm" data-translate-btn>{{.T "submit.auto_translate"}}</button>
+          {{else if .TranslateLogin}}
+            <a class="work-card-sub" href="{{.TranslateLogin}}">{{.T "submit.translate_login"}}</a>
           {{end}}
         </div>
         <textarea id="sub-synopsis-ckb" class="field-textarea" name="synopsis_ckb" rows="3">{{.Form.SynopsisCKB}}</textarea>

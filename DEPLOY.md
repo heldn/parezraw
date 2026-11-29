@@ -36,6 +36,7 @@ Edit `.env`:
 | `APP_SECRET` | 32-byte encryption key used for encrypted settings; generate with `openssl rand -hex 32` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Initial admin bootstrap (created on first startup) |
 | `TMDB_API_KEY` / `RAWG_API_KEY` / `TRANSLATE_API_KEY` | Optional; can also be entered in the Admin Dashboard |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | Optional Google Gemini key (free at aistudio.google.com). Enables the AI pre-check on each submission's review page and Gemini synopsis translation (falls back to `TRANSLATE_API_KEY`). Model defaults to `gemini-flash-lite-latest`. Can also be set in Admin → Settings. Results are suggestions only; nothing is auto-approved |
 | `BASE_PATH` | `/parezraw` when mounted at `kurdolphin.com/parezraw` (the chosen layout); empty for a root/subdomain install |
 
 ## 3. Route kurdolphin.com/parezraw to the app

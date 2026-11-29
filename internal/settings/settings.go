@@ -29,6 +29,8 @@ var canonicalSpecs = []settingSpec{
 	{Key: "translate_api_key", Label: "Translation API Key", IsSecret: true, EnvVar: "TRANSLATE_API_KEY"},
 	{Key: "kurdolphin_banner_text", Label: "Kurdolphin Banner Text", IsSecret: false},
 	{Key: "kurdolphin_banner_url", Label: "Kurdolphin Banner URL", IsSecret: false},
+	{Key: "gemini_api_key", Label: "Gemini API Key", IsSecret: true, EnvVar: "GEMINI_API_KEY"},
+	{Key: "gemini_model", Label: "Gemini Model", IsSecret: false, EnvVar: "GEMINI_MODEL"},
 }
 
 // SettingView represents a configurable application setting prepared for Admin UI rendering.
@@ -250,7 +252,7 @@ func (s *Store) Get(ctx context.Context, key string) (string, error) {
 	return "", nil
 }
 
-// GetMaskedList returns all 5 canonical settings with secret values masked.
+// GetMaskedList returns all canonical settings with secret values masked.
 func (s *Store) GetMaskedList(ctx context.Context) ([]SettingView, error) {
 	if s == nil || s.repo == nil {
 		return nil, errors.New("settings store is not initialized")

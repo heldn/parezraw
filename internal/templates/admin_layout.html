@@ -63,6 +63,7 @@
   </div>
 
   <script src="{{.BasePath}}/static/js/app.js?v={{.AssetVersion}}" defer></script>
+  {{if .PageJS}}<script src="{{.BasePath}}{{.PageJS}}" defer></script>{{end}}
 </body>
 </html>
 {{end}}

@@ -13,6 +13,38 @@
 {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 {{if .NotPending}}<div class="alert alert-info">{{.T "admin.review.not_pending"}}</div>{{end}}
 
+{{if .AIEnabled}}
+<section class="panel ai-review" data-ai-review
+  data-url="{{.LocalePrefix}}/admin/submissions/{{.Sub.ID}}/ai-review"
+  data-autorun="{{if .NotPending}}0{{else}}1{{end}}"
+  data-t-loading="{{.T "admin.ai.loading"}}"
+  data-t-error="{{.T "admin.ai.error"}}"
+  data-t-quota="{{.T "admin.ai.quota"}}"
+  data-t-no-issues="{{.T "admin.ai.no_issues"}}"
+  data-t-issues="{{.T "admin.ai.issues"}}"
+  data-t-poster="{{.T "admin.ai.poster"}}"
+  data-t-poster-ok="{{.T "admin.ai.poster_ok"}}"
+  data-t-poster-mismatch="{{.T "admin.ai.poster_mismatch"}}"
+  data-t-poster-bad="{{.T "admin.ai.poster_bad"}}"
+  data-t-flags="{{.T "admin.ai.flag_suggestions"}}"
+  data-t-submitted="{{.T "admin.ai.submitted_level"}}"
+  data-t-apply="{{.T "admin.ai.apply"}}"
+  data-t-applied="{{.T "admin.ai.applied"}}"
+  data-t-risk-low="{{.T "admin.ai.risk_low"}}"
+  data-t-risk-medium="{{.T "admin.ai.risk_medium"}}"
+  data-t-risk-high="{{.T "admin.ai.risk_high"}}"
+  data-t-cached="{{.T "admin.ai.cached"}}">
+  <div class="ai-review-head">
+    <h2 class="panel-title">{{.T "admin.ai.title"}}</h2>
+    <button type="button" class="btn btn-secondary btn-sm" data-ai-run>{{.T "admin.ai.run"}}</button>
+  </div>
+  <p class="adm-hint">{{.T "admin.ai.disclaimer"}}</p>
+  <div class="ai-review-body" data-ai-body aria-live="polite"></div>
+</section>
+{{else}}
+<p class="adm-hint ai-review-off">{{.T "admin.ai.not_configured"}} <a href="{{.LocalePrefix}}/admin/settings">{{.T "admin.section.settings"}}</a></p>
+{{end}}
+
 {{with index .Queue 0}}
 <div class="adm-review-split">
   <section class="panel adm-review-submitted">

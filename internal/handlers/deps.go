@@ -5,6 +5,7 @@ import (
 	"io"
 	"time"
 
+	"parezraw/internal/ai"
 	"parezraw/internal/auth"
 	"parezraw/internal/catalog"
 	"parezraw/internal/i18n"
@@ -70,6 +71,20 @@ type MetadataService interface {
 	TranslateDraft(ctx context.Context, text, targetLang string) (string, error)
 }
 
+// AIService abstracts the Gemini-backed translation and moderation pre-review.
+type AIService interface {
+	Configured(ctx context.Context) bool
+	ModelName(ctx context.Context) string
+	Translate(ctx context.Context, text, target string) (string, error)
+	ReviewSubmission(ctx context.Context, in ai.ReviewInput) (*ai.Review, error)
+}
+
+// AICache stores AI results so each submission is reviewed once.
+type AICache interface {
+	Get(ctx context.Context, key string) ([]byte, bool, error)
+	Put(ctx context.Context, key string, payload []byte, expiresAt time.Time) error
+}
+
 // PosterService abstracts SSRF-safe poster fetching and image transcoding.
 type PosterService interface {
 	SaveFromURL(ctx context.Context, workID int64, rawURL string) (string, error)
@@ -89,18 +104,23 @@ var (
 	_ MetadataService   = (*metadata.Client)(nil)
 	_ PosterService     = (*media.PosterStore)(nil)
 	_ RateLimiter       = (*auth.RateLimiter)(nil)
+	_ AIService         = (*ai.Client)(nil)
+	_ AICache           = (*ai.Cache)(nil)
 )
 
 // Deps holds runtime dependencies injected into HTTP handlers.
 type Deps struct {
-	Auth          AuthService
-	AuthStore     *auth.Store
-	Settings      SettingsService
-	I18N          *i18n.Bundle
-	Catalog       CatalogService
-	Moderation    ModerationService
-	Metadata      MetadataService
-	Posters       PosterService
+	Auth       AuthService
+	AuthStore  *auth.Store
+	Settings   SettingsService
+	I18N       *i18n.Bundle
+	Catalog    CatalogService
+	Moderation ModerationService
+	Metadata   MetadataService
+	Posters    PosterService
+	// AI is optional: nil (or unconfigured) disables translation via Gemini and the admin pre-review.
+	AI            AIService
+	AICache       AICache
 	DataDir       string
 	AppSecret     []byte
 	CookieSecure  bool

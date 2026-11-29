@@ -112,6 +112,7 @@ func NewRouter(deps Deps) http.Handler {
 			admin.Get("/admin/submissions/{id}", srv.handleAdminSubmissionReview)
 			admin.Post("/admin/submissions/{id}/approve", srv.handleAdminApprove)
 			admin.Post("/admin/submissions/{id}/reject", srv.handleAdminReject)
+			admin.Post("/admin/submissions/{id}/ai-review", srv.handleAdminAIReview)
 			admin.Post("/admin/reports/{id}/resolve", srv.handleAdminResolve)
 			admin.Post("/admin/featured", srv.handleAdminFeatured)
 			admin.Post("/admin/flags", srv.handleAdminFlags)

@@ -166,13 +166,13 @@ func TestStoreSaveBulkPreservesMaskedSecretOffline(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	// Empty DB still returns all 5 canonical keys.
+	// Empty DB still returns all canonical keys.
 	initialList, err := store.GetMaskedList(ctx)
 	if err != nil {
 		t.Fatalf("GetMaskedList on empty store failed: %v", err)
 	}
-	if len(initialList) != 5 {
-		t.Fatalf("want 5 canonical settings, got %d", len(initialList))
+	if len(initialList) != len(canonicalSpecs) {
+		t.Fatalf("want %d canonical settings, got %d", len(canonicalSpecs), len(initialList))
 	}
 	wantKeys := []struct {
 		key      string
@@ -183,6 +183,8 @@ func TestStoreSaveBulkPreservesMaskedSecretOffline(t *testing.T) {
 		{"translate_api_key", true},
 		{"kurdolphin_banner_text", false},
 		{"kurdolphin_banner_url", false},
+		{"gemini_api_key", true},
+		{"gemini_model", false},
 	}
 	for i, wk := range wantKeys {
 		if initialList[i].Key != wk.key || initialList[i].IsSecret != wk.isSecret || initialList[i].HasValue || initialList[i].Value != "" {

@@ -35,6 +35,8 @@ services:
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       RAWG_API_KEY: ${RAWG_API_KEY:-}
       TRANSLATE_API_KEY: ${TRANSLATE_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       # Set to the subdirectory the app is served under by the host Caddy,
       # e.g. BASE_PATH=/parezraw for kurdolphin.com/parezraw. Leave empty for root.
       BASE_PATH: ${BASE_PATH:-}

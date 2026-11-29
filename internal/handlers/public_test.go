@@ -1150,8 +1150,8 @@ func TestGuideAboutStaticHealthzPostersAndAuthFlow(t *testing.T) {
 	}
 	recT := httptest.NewRecorder()
 	router.ServeHTTP(recT, reqT)
-	if recT.Code != http.StatusOK || !strings.Contains(recT.Body.String(), "وەرگێڕانی تاقیکاری") {
-		t.Fatalf("POST /api/translate-draft = %d %s, want 200 with translated text", recT.Code, recT.Body.String())
+	if recT.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous POST /api/translate-draft = %d %s, want 401 (paid/quota API needs sign-in)", recT.Code, recT.Body.String())
 	}
 
 	// Register -> session cookie -> authenticated submit credits helper -> logout
@@ -1181,6 +1181,20 @@ func TestGuideAboutStaticHealthzPostersAndAuthFlow(t *testing.T) {
 	}
 	if sessionCookie == nil || sessionCookie.Value == "" {
 		t.Fatalf("expected session cookie after register")
+	}
+
+	trTok, trCookies := fetchCSRF(t, router, "/en/submit", sessionCookie)
+	reqT2 := httptest.NewRequest(http.MethodPost, "/api/translate-draft", strings.NewReader(trBody))
+	reqT2.Header.Set("Content-Type", "application/json")
+	reqT2.Header.Set(auth.CSRFHeaderName, trTok)
+	reqT2.AddCookie(sessionCookie)
+	for _, c := range trCookies {
+		reqT2.AddCookie(c)
+	}
+	recT2 := httptest.NewRecorder()
+	router.ServeHTTP(recT2, reqT2)
+	if recT2.Code != http.StatusOK || !strings.Contains(recT2.Body.String(), "وەرگێڕانی تاقیکاری") {
+		t.Fatalf("signed-in POST /api/translate-draft = %d %s, want 200 with translated text", recT2.Code, recT2.Body.String())
 	}
 
 	subTok, subCookies := fetchCSRF(t, router, "/en/submit", sessionCookie)

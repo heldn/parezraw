@@ -13,6 +13,7 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -83,11 +84,13 @@ type submitFormState struct {
 
 type submitView struct {
 	templates.BaseData
-	EditingSlug     string
-	EditingTitle    string
-	Submitted       bool
-	Error           string
-	HasTranslate    bool
+	EditingSlug  string
+	EditingTitle string
+	Submitted    bool
+	Error        string
+	HasTranslate bool
+	// TranslateLogin is the sign-in URL shown instead of the translate button for anonymous visitors.
+	TranslateLogin  string
 	MediaTypes      []mediaOption
 	Form            submitFormState
 	FlagFields      []submitFlagField
@@ -257,12 +260,14 @@ func (s *server) handleAPILookup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleAPITranslateDraft(w http.ResponseWriter, r *http.Request) {
-	if s.deps.LookupLimiter != nil && !s.deps.LookupLimiter.Allow(clientIP(r)) {
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
+	// Translation spends a paid key or the shared Gemini free quota, so it is
+	// limited to signed-in helpers (anonymous visitors see a sign-in hint).
+	if auth.UserFromContext(r.Context()) == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in required"})
 		return
 	}
-	if s.deps.Metadata == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "translation unavailable"})
+	if s.deps.LookupLimiter != nil && !s.deps.LookupLimiter.Allow(clientIP(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
 		return
 	}
 
@@ -298,6 +303,21 @@ func (s *server) handleAPITranslateDraft(w http.ResponseWriter, r *http.Request)
 		target = "ckb"
 	}
 
+	// Prefer Gemini (better Sorani/Kurmanji, free tier); fall back to the
+	// Google Translate key when Gemini is unset, over quota, or fails.
+	if s.deps.AI != nil && s.deps.AI.Configured(r.Context()) {
+		translated, err := s.deps.AI.Translate(r.Context(), text, target)
+		if err == nil && translated != "" {
+			writeJSON(w, http.StatusOK, map[string]string{"translated_text": translated})
+			return
+		}
+		log.Printf("gemini translate failed, falling back: %v", err)
+	}
+
+	if s.deps.Metadata == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "translation unavailable"})
+		return
+	}
 	translated, err := s.deps.Metadata.TranslateDraft(r.Context(), text, target)
 	if err != nil {
 		if errors.Is(err, metadata.ErrTranslationNotConfigured) {
@@ -308,6 +328,19 @@ func (s *server) handleAPITranslateDraft(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"translated_text": translated})
+}
+
+// translateAvailable reports whether any translation backend is configured.
+func (s *server) translateAvailable(r *http.Request) bool {
+	if s.deps.AI != nil && s.deps.AI.Configured(r.Context()) {
+		return true
+	}
+	if s.deps.Settings != nil {
+		if key, err := s.deps.Settings.Get(r.Context(), "translate_api_key"); err == nil && strings.TrimSpace(key) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *server) loadActiveGuideFlags(r *http.Request) ([]catalog.GuideFlag, error) {
@@ -354,11 +387,11 @@ func (s *server) buildSubmitView(
 		})
 	}
 
-	hasTranslate := false
-	if s.deps.Settings != nil {
-		if key, err := s.deps.Settings.Get(ctx, "translate_api_key"); err == nil && strings.TrimSpace(key) != "" {
-			hasTranslate = true
-		}
+	hasTranslate := s.translateAvailable(r)
+	translateNeedsLogin := hasTranslate && auth.UserFromContext(ctx) == nil
+	translateLoginURL := ""
+	if translateNeedsLogin {
+		translateLoginURL = s.pagePrefix(ctx) + "/login?next=" + url.QueryEscape(s.loginNextPath(r))
 	}
 
 	pageTitle := s.t(r, "submit.title")
@@ -372,7 +405,8 @@ func (s *server) buildSubmitView(
 		EditingTitle:    editingTitle,
 		Submitted:       submitted,
 		Error:           errMsg,
-		HasTranslate:    hasTranslate,
+		HasTranslate:    hasTranslate && !translateNeedsLogin,
+		TranslateLogin:  translateLoginURL,
 		MediaTypes:      s.mediaOptions(loc),
 		Form:            form,
 		FlagFields:      flagFields,

@@ -101,6 +101,8 @@ type adminPageView struct {
 	Tab            string
 	Remaining      int
 	RemainingTotal int
+	// AIEnabled shows the Gemini pre-review panel on the review page.
+	AIEnabled bool
 }
 
 func (s *server) buildAdminNav(c adminCounts) []adminSection {
@@ -391,6 +393,10 @@ func (s *server) handleAdminSubmissionReview(w http.ResponseWriter, r *http.Requ
 	view.Sub = sub
 	view.Queue = []adminQueueItem{item}
 	view.NotPending = sub.Status != "pending"
+	view.AIEnabled = s.aiEnabled(r.Context())
+	if view.AIEnabled {
+		view.BaseData.PageJS = "/static/js/admin-ai.js?v=" + s.deps.AssetVersion
+	}
 	// "n of m remaining": position of this item in pending order.
 	view.RemainingTotal = counts.PendingSubmissions
 	if before, err := s.deps.Moderation.CountPendingSubmissionsBefore(r.Context(), sub.CreatedAt, sub.ID); err == nil {
