@@ -25,19 +25,29 @@
     <div class="work-card-sub">
       {{.MediaLabel}}{{if .ReleaseYear}} • {{.ReleaseYear}}{{end}}{{if .LengthLabel}} • {{.LengthLabel}}{{end}}
     </div>
-    {{if .Reasons}}
-      <div class="work-card-reasons">
-        {{range .Reasons}}<span class="badge {{levelClass .Level}} badge-reason">{{.Label}}</span>{{end}}
+    {{if or .Reasons .Exceptions}}
+      <ul class="flag-icons" role="list">
+        {{range .Reasons}}
+          <li class="flag-ico {{levelClass .Level}}" tabindex="0" data-flag="{{.Key}}"
+              aria-label="{{.Label}}: {{.LevelName}}"
+              data-tip="{{.Label}}" data-tip-level="{{.LevelName}}" data-tip-detail="{{.Detail}}">
+            {{flagIcon .Key}}
+            <span class="flag-pips p{{.Level}}" aria-hidden="true"><i></i><i></i><i></i></span>
+          </li>
+        {{end}}
+        {{range .Exceptions}}
+          <li class="flag-ico flag-ok" tabindex="0" data-flag="{{.Key}}"
+              aria-label="✓ {{.Label}}" data-tip="✓ {{.Label}}">
+            {{flagIcon .Key}}
+          </li>
+        {{end}}
+      </ul>
+    {{end}}
+    {{if .WarningBadge}}
+      <div class="work-card-badges">
+        <span class="badge level-3">{{.WarningLabel}}</span>
       </div>
     {{end}}
-    <div class="work-card-badges">
-      {{if .WarningBadge}}
-        <span class="badge level-3">{{.WarningLabel}}</span>
-      {{end}}
-      {{range .Exceptions}}
-        <span class="badge badge-exception">✓ {{.Label}}</span>
-      {{end}}
-    </div>
   </div>
 </article>
 {{end}}

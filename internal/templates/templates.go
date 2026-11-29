@@ -90,8 +90,12 @@ type WorkCard struct {
 
 // CardReason is one "why" chip on a work card.
 type CardReason struct {
-	Label string
-	Level int16
+	Key       string
+	Label     string
+	Level     int16
+	LevelName string
+	// Detail is the work-specific note when present, else the flag's description.
+	Detail string
 }
 
 // Renderer compiles embedded HTML page templates cloned from layout.html + partials.html.
@@ -122,6 +126,7 @@ func New() (*Renderer, error) {
 			}
 			return fmt.Sprintf("level-%d", v)
 		},
+		"flagIcon": FlagIcon,
 		"safeHref": func(raw string) template.URL {
 			u, err := url.Parse(strings.TrimSpace(raw))
 			if err != nil {

@@ -641,3 +641,85 @@
     });
   });
 })();
+
+// Flag icon tooltips: one floating element (cards clip overflow), shown on
+// hover, keyboard focus, or tap (tapping focuses the icon; tapping elsewhere
+// blurs it). Content is set with textContent only.
+(function () {
+  "use strict";
+  var tip = null;
+  var current = null;
+
+  function ensureTip() {
+    if (tip) return tip;
+    tip = document.createElement("div");
+    tip.className = "flag-tip";
+    tip.setAttribute("role", "tooltip");
+    tip.id = "flag-tip";
+    tip.hidden = true;
+    document.body.appendChild(tip);
+    return tip;
+  }
+
+  function levelClass(el) {
+    var m = /\blevel-(\d)\b/.exec(el.className);
+    return m ? "tip-l" + m[1] : ""; // own names: global .level-N adds a background
+  }
+
+  function show(el) {
+    var t = ensureTip();
+    current = el;
+    while (t.firstChild) t.removeChild(t.firstChild);
+    var title = document.createElement("strong");
+    title.textContent = el.getAttribute("data-tip") || "";
+    t.appendChild(title);
+    var lvl = el.getAttribute("data-tip-level");
+    if (lvl) {
+      var l = document.createElement("span");
+      l.className = "tip-level " + levelClass(el);
+      l.textContent = lvl;
+      t.appendChild(l);
+    }
+    var detail = el.getAttribute("data-tip-detail");
+    if (detail) {
+      var d = document.createElement("span");
+      d.className = "tip-detail";
+      d.textContent = detail;
+      t.appendChild(d);
+    }
+    t.dir = document.documentElement.dir || "auto";
+    t.hidden = false;
+    el.setAttribute("aria-describedby", "flag-tip");
+
+    // Above the icon when there is room, otherwise below; clamped to the viewport.
+    var r = el.getBoundingClientRect();
+    var tw = t.offsetWidth, th = t.offsetHeight, gap = 8, pad = 8;
+    var left = r.left + r.width / 2 - tw / 2;
+    left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
+    var top = r.top - th - gap;
+    if (top < pad) top = r.bottom + gap;
+    t.style.left = Math.round(left) + "px";
+    t.style.top = Math.round(top) + "px";
+  }
+
+  function hide() {
+    if (current) current.removeAttribute("aria-describedby");
+    current = null;
+    if (tip) tip.hidden = true;
+  }
+
+  function target(e) {
+    return e.target && e.target.closest ? e.target.closest(".flag-ico[data-tip]") : null;
+  }
+
+  document.addEventListener("mouseover", function (e) { var el = target(e); if (el && el !== current) show(el); });
+  document.addEventListener("mouseout", function (e) {
+    var el = target(e);
+    if (el && el === current && !el.contains(e.relatedTarget) && document.activeElement !== el) hide();
+  });
+  document.addEventListener("focusin", function (e) { var el = target(e); if (el) show(el); });
+  document.addEventListener("focusout", function (e) { if (target(e)) hide(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  window.addEventListener("scroll", hide, { passive: true });
+  window.addEventListener("resize", hide);
+})();

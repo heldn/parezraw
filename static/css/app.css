@@ -2637,3 +2637,51 @@ textarea {
 .signal-spoiler { opacity: 0.6; font-style: italic; }
 .signal-warning { padding: 0.2rem 0; overflow-wrap: anywhere; }
 .signal-attribution { margin-top: 0.4rem; font-size: 0.8rem; }
+
+/* ---- Card flag icons: colour = severity, pips repeat it for colour-blind users ---- */
+.flag-icons { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.flag-ico {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  cursor: help;
+  outline-offset: 2px;
+  transition: transform var(--fast);
+}
+.flag-ico:hover, .flag-ico:focus-visible { transform: translateY(-1px); }
+.flag-ico .flag-svg { width: 1.15rem; height: 1.15rem; }
+.flag-ico.level-1 { color: var(--lvl-1); background: var(--lvl-1-bg); }
+.flag-ico.level-2 { color: var(--lvl-2); background: var(--lvl-2-bg); }
+.flag-ico.level-3 { color: var(--lvl-3); background: var(--lvl-3-bg); box-shadow: inset 0 0 0 1.5px var(--lvl-3); }
+.flag-ico.flag-ok { color: var(--lvl-0); background: var(--lvl-0-bg); }
+.flag-pips { position: absolute; bottom: 3px; inset-inline: 0; display: flex; justify-content: center; gap: 2px; }
+.flag-pips i { width: 4px; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.22; }
+.flag-pips.p1 i:nth-child(-n+1), .flag-pips.p2 i:nth-child(-n+2), .flag-pips.p3 i { opacity: 1; }
+.flag-ico .flag-svg { margin-top: -3px; }
+.flag-ok .flag-svg { margin-top: 0; }
+
+/* Floating tooltip (one element, positioned by app.js so cards never clip it) */
+.flag-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(18rem, calc(100vw - 16px));
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.6rem;
+  background: #111827;
+  color: #f9fafb;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.flag-tip[hidden] { display: none; }
+.flag-tip strong { display: block; font-size: 0.85rem; }
+.flag-tip .tip-level { display: inline-block; margin-top: 0.15rem; font-weight: 700; }
+.flag-tip .tip-level.tip-l1 { color: #fde68a; }
+.flag-tip .tip-level.tip-l2 { color: #fdba74; }
+.flag-tip .tip-level.tip-l3 { color: #fca5a5; }
+.flag-tip .tip-detail { display: block; margin-top: 0.2rem; color: #d1d5db; }

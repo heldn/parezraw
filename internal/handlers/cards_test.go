@@ -10,8 +10,16 @@ func TestCardReasonsAndFilterChips(t *testing.T) {
 	f := newAdminFixtures(t)
 
 	body := adminGet(t, f, "/en/search?q=Attack", nil).Body.String()
-	if !strings.Contains(body, `badge-reason">Shocking<`) {
-		t.Fatalf("search card for a level-3 work should list its 'Shocking' reason")
+	if !strings.Contains(body, `class="flag-ico level-3" tabindex="0" data-flag="shocking"`) {
+		t.Fatalf("search card for a level-3 work should show a red 'shocking' flag icon")
+	}
+	for _, want := range []string{`aria-label="Shocking: Prohibited"`, `data-tip-detail="Persistent gore"`, `class="flag-pips p3"`, `class="flag-svg"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("flag icon missing %q (accessible label, work note as detail, pips, svg)", want)
+		}
+	}
+	if strings.Contains(body, "badge-reason") {
+		t.Fatal("text reason badges should be replaced by icons")
 	}
 
 	home := adminGet(t, f, "/en?type=anime&strict=1", nil).Body.String()

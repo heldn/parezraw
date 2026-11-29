@@ -758,17 +758,19 @@ func (s *server) buildWorkCard(r *http.Request, wk catalog.Work, guideFlags []ca
 		Exceptions:    s.workExceptions(loc, wk.Exceptions, guideMap),
 		WarningBadge:  showWarning && wk.MaxLevel >= 2,
 		WarningLabel:  s.t(r, "search.level_warning_badge"),
-		Reasons:       cardReasons(loc, wk, guideFlags),
+		Reasons:       cardReasons(loc, wk, guideFlags, func(lvl int) string { return s.tLoc(loc, fmt.Sprintf("level.%d.name", lvl)) }),
 	}
 }
 
-// cardReasons picks the strongest flagged categories (level >= 1) for a work card:
-// highest level first, then the guide's sort order; at most three.
-func cardReasons(loc string, wk catalog.Work, guideFlags []catalog.GuideFlag) []templates.CardReason {
+// cardReasons lists every flagged category (level >= 1) for a work card as a
+// compact icon: highest level first, then the guide's sort order.
+func cardReasons(loc string, wk catalog.Work, guideFlags []catalog.GuideFlag, levelName func(int) string) []templates.CardReason {
 	type cand struct {
-		label string
-		level int
-		order int
+		key    string
+		label  string
+		detail string
+		level  int
+		order  int
 	}
 	var cands []cand
 	for _, gf := range guideFlags {
@@ -779,7 +781,11 @@ func cardReasons(loc string, wk catalog.Work, guideFlags []catalog.GuideFlag) []
 		if !ok || entry.Level < 1 {
 			continue
 		}
-		cands = append(cands, cand{label: guideLabel(gf, loc), level: entry.Level, order: gf.SortOrder})
+		detail := strings.TrimSpace(entry.Note)
+		if detail == "" {
+			detail = guideDesc(gf, loc)
+		}
+		cands = append(cands, cand{key: gf.Key, label: guideLabel(gf, loc), detail: detail, level: entry.Level, order: gf.SortOrder})
 	}
 	sort.SliceStable(cands, func(i, j int) bool {
 		if cands[i].level != cands[j].level {
@@ -787,12 +793,9 @@ func cardReasons(loc string, wk catalog.Work, guideFlags []catalog.GuideFlag) []
 		}
 		return cands[i].order < cands[j].order
 	})
-	if len(cands) > 3 {
-		cands = cands[:3]
-	}
 	out := make([]templates.CardReason, 0, len(cands))
 	for _, c := range cands {
-		out = append(out, templates.CardReason{Label: c.label, Level: int16(c.level)})
+		out = append(out, templates.CardReason{Key: c.key, Label: c.label, Level: int16(c.level), LevelName: levelName(c.level), Detail: c.detail})
 	}
 	return out
 }
