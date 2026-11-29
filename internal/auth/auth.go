@@ -610,6 +610,24 @@ func CSRFMiddleware(secret []byte) func(http.Handler) http.Handler {
 
 			submitted := strings.TrimSpace(r.Header.Get(CSRFHeaderName))
 			if submitted == "" {
+				// Parse the form explicitly so an over-limit body surfaces as
+				// 413 (MaxBytesReader) instead of silently yielding an empty
+				// token and masquerading as a 403 CSRF failure.
+				var parseErr error
+				if ct := r.Header.Get("Content-Type"); strings.HasPrefix(strings.ToLower(ct), "multipart/form-data") {
+					parseErr = r.ParseMultipartForm(8 << 20)
+				} else {
+					parseErr = r.ParseForm()
+				}
+				if parseErr != nil {
+					var mbe *http.MaxBytesError
+					if errors.As(parseErr, &mbe) {
+						http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+					} else {
+						http.Error(w, "invalid CSRF token", http.StatusForbidden)
+					}
+					return
+				}
 				submitted = strings.TrimSpace(r.PostFormValue(CSRFFormField))
 			}
 			if submitted == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(submitted)) != 1 {

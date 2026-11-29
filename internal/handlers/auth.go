@@ -31,11 +31,17 @@ type authView struct {
 
 // requireAdminPage protects the admin dashboard: anonymous visitors are sent to
 // the login page (returning them here afterwards); signed-in non-admins get 403.
+// loginNextPath returns the current path (locale prefix included) so post-login
+// redirects land the user back in the language they were browsing.
+func (s *server) loginNextPath(r *http.Request) string {
+	return i18n.LocalePrefix(r.Context()) + i18n.PathWithoutLocale(r.Context())
+}
+
 func (s *server) requireAdminPage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := auth.UserFromContext(r.Context())
 		if u == nil {
-			loginURL := s.pagePrefix(r.Context()) + "/login?next=" + url.QueryEscape(i18n.PathWithoutLocale(r.Context()))
+			loginURL := s.pagePrefix(r.Context()) + "/login?next=" + url.QueryEscape(s.loginNextPath(r))
 			http.Redirect(w, r, loginURL, http.StatusSeeOther)
 			return
 		}
@@ -51,7 +57,7 @@ func (s *server) requireAdminPage(next http.Handler) http.Handler {
 func (s *server) requireUserPage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if auth.UserFromContext(r.Context()) == nil {
-			loginURL := s.pagePrefix(r.Context()) + "/login?next=" + url.QueryEscape(i18n.PathWithoutLocale(r.Context()))
+			loginURL := s.pagePrefix(r.Context()) + "/login?next=" + url.QueryEscape(s.loginNextPath(r))
 			http.Redirect(w, r, loginURL, http.StatusSeeOther)
 			return
 		}
@@ -135,10 +141,9 @@ func (s *server) handleLoginGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleLoginPost(w http.ResponseWriter, r *http.Request) {
-	if s.deps.SubmitLimiter != nil && !s.deps.SubmitLimiter.Allow(clientIP(r)) {
-		s.renderError(w, r, http.StatusTooManyRequests, s.t(r, "error.rate_limited"))
-		return
-	}
+	// Login attempts are governed exclusively by the dedicated login limiters
+	// (per-IP + per-account) so they never consume the shared submit/report
+	// budget of the same IP.
 	if s.deps.Auth == nil {
 		s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		return

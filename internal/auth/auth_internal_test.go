@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -181,4 +182,59 @@ func TestSessionMiddlewareWithReader(t *testing.T) {
 			t.Fatalf("expected 0 reader calls, got %d", reader.callCount)
 		}
 	})
+}
+
+// TestCSRFBodyTooLargeReturns413 verifies that an over-limit request body
+// without an X-CSRF-Token header surfaces as 413 (from the MaxBytesReader)
+// instead of a misleading 403 CSRF failure. Simulates chunked semantics with
+// an unknown Content-Length so maxBodyMiddleware cannot short-circuit early.
+func TestCSRFBodyTooLargeReturns413(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	token, err := generateCSRFToken(key)
+	if err != nil {
+		t.Fatalf("generateCSRFToken: %v", err)
+	}
+
+	bigForm := strings.Repeat("a=1&", 20000) + "b=2" // ~80 KB
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(bigForm))
+	req.ContentLength = 0 // unknown length, like a chunked upload
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: CSRFCookieName, Value: token})
+	req.Body = http.MaxBytesReader(rec, req.Body, 1024)
+
+	handler := CSRFMiddleware(key)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("handler must not run when the body exceeds the limit")
+	}))
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+}
+
+// TestCSRFSmallBodyStillAccepted is the companion sanity check: a valid token
+// cookie with a normal body still passes the middleware after the explicit
+// form-parse change.
+func TestCSRFSmallBodyStillAccepted(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	token, err := generateCSRFToken(key)
+	if err != nil {
+		t.Fatalf("generateCSRFToken: %v", err)
+	}
+
+	f := "csrf_token=" + token + "&x=1"
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(f))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: CSRFCookieName, Value: token})
+
+	handler := CSRFMiddleware(key)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
 }

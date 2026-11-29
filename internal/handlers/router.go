@@ -23,6 +23,11 @@ const (
 type server struct {
 	deps     Deps
 	renderer *templates.Renderer
+	// tooLargeRender is the 413 renderer wrapped in session+CSRF so the layout
+	// shows the signed-in user and a valid CSRF token (the logout form needs
+	// one). tooLarge adapts the over-limit request to a safe GET for it.
+	tooLarge       http.Handler
+	tooLargeRender http.Handler
 }
 
 // NewRouter builds the HTTP handler tree with security headers, body limits,
@@ -46,6 +51,8 @@ func NewRouter(deps Deps) http.Handler {
 		deps:     deps,
 		renderer: renderer,
 	}
+	srv.tooLargeRender = srv.sessionMiddleware()(auth.CSRFMiddleware(deps.AppSecret)(http.HandlerFunc(srv.renderTooLarge)))
+	srv.tooLarge = http.HandlerFunc(srv.serveTooLarge)
 
 	root := chi.NewRouter()
 	root.Use(middleware.Recoverer)
@@ -181,6 +188,24 @@ func (s *server) sessionMiddleware() func(http.Handler) http.Handler {
 	}
 }
 
+// serveTooLarge renders the 413 page through the session+CSRF pipeline. The
+// request is re-issued as a safe GET (no body) so CSRFMiddleware takes its
+// page-load path — issuing/validating the cookie and injecting the context
+// token — instead of parsing a body that is already known to be over limit.
+// That keeps the signed-in header state and a working logout form on the
+// error page without ever consuming the oversized payload.
+func (s *server) serveTooLarge(w http.ResponseWriter, r *http.Request) {
+	if s.tooLargeRender == nil {
+		s.renderTooLarge(w, r)
+		return
+	}
+	safe := *r
+	safe.Method = http.MethodGet
+	safe.Body = http.NoBody
+	safe.ContentLength = 0
+	s.tooLargeRender.ServeHTTP(w, &safe)
+}
+
 func (s *server) maxBodyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -191,7 +216,12 @@ func (s *server) maxBodyMiddleware(next http.Handler) http.Handler {
 				limit = maxUploadBodyBytes
 			}
 			if r.ContentLength > limit {
-				s.renderTooLarge(w, r)
+				// Serve through session+CSRF so the error page keeps the
+				// signed-in header state instead of pretending logout. The
+				// reader stays capped so CSRF's form parse trips 413 rather
+				// than consuming the whole body.
+				r.Body = http.MaxBytesReader(w, r.Body, limit)
+				s.tooLarge.ServeHTTP(w, r)
 				return
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -208,11 +238,19 @@ func (s *server) renderTooLarge(w http.ResponseWriter, r *http.Request) {
 	s.renderError(w, r, http.StatusRequestEntityTooLarge, s.t(r, "error.bad_request"))
 }
 
+// appContentSecurityPolicy mirrors the policy the host Caddy site applies for
+// kurdolphin.com/parezraw. Caddy strips this header on that mount (header_down),
+// so it only matters for root/subdomain deployments — where the app must be
+// able to stand on its own. style-src keeps 'unsafe-inline' because templates
+// use style attributes; img-src https: allows remote poster previews on /submit.
+const appContentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: https:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-src 'self' https:; media-src 'self' https: blob:; connect-src 'self' https:"
+
 func securityHeadersMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Content-Security-Policy", appContentSecurityPolicy)
 		next.ServeHTTP(w, r)
 	})
 }
