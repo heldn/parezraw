@@ -17,6 +17,16 @@ docker compose build
 echo "==> [2/5] Restarting app containers..."
 docker compose up -d
 
+echo "==> [2b/5] Ensuring /data ownership for the non-root app user..."
+# The image runs as user "parezraw" (non-root) now; the existing posters_data
+# volume may still hold root-owned files from earlier deploys. Fix ownership
+# idempotently via a root exec. Safe on every run; no-op when already owned.
+if docker compose exec -T --user root app chown -R parezraw:parezraw /data 2>/dev/null; then
+  echo "    /data ownership ok ✔"
+else
+  echo "    !! could not chown /data — poster writes may fail (check volume perms)"
+fi
+
 echo "==> [3/5] Waiting for app health..."
 healthy=""
 for i in $(seq 1 60); do
