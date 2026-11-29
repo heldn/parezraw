@@ -1,29 +1,33 @@
-{{define "content"}}
-<div class="admin-shell">
-  {{template "admin_side_nav" .}}
-  <div class="admin-main">
-    <h1 class="section-title">{{.T "admin.section.reports"}}</h1>
-    {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
-    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+{{define "admin_content"}}
+<h1 class="section-title">{{.T "admin.section.reports"}}</h1>
+{{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+{{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 
-    {{if not .Reports}}<p class="empty-state">{{.T "admin.reports_empty"}}</p>{{end}}
-    {{range .Reports}}
-    <section class="panel admin-item">
-      <header class="admin-item-head">
-        <h2 class="panel-title"><a class="admin-work-link" href="{{$.BasePath}}/work/{{.WorkSlug}}">{{.WorkTitle}}</a></h2>
-        <span class="badge badge-media">#{{.ID}}</span>
-      </header>
-      <p class="work-card-sub">{{.Reason}}</p>
-      <form class="admin-inline-form" method="post" action="{{$.BasePath}}/admin/reports/{{.ID}}/resolve">
-        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-        <select class="field-select" name="status">
-          <option value="resolved">{{$.T "admin.resolve"}}</option>
-          <option value="dismissed">{{$.T "admin.dismiss"}}</option>
-        </select>
-        <button type="submit" class="btn btn-primary">{{$.T "admin.resolve"}}</button>
-      </form>
-    </section>
-    {{end}}
-  </div>
-</div>
+{{if not .Reports}}
+  <div class="adm-empty">{{.T "admin.reports_empty"}}</div>
+{{end}}
+{{range .Reports}}
+<section class="panel admin-item">
+  <header class="admin-item-head">
+    <h2 class="panel-title"><a class="admin-work-link" href="{{$.LocalePrefix}}/work/{{.WorkSlug}}">{{.WorkTitle}}</a></h2>
+    <span class="badge badge-media">#{{.ID}}</span>
+  </header>
+  <p class="work-card-sub">{{.Reason}}</p>
+  {{if .SuggestedFlags}}
+    <div class="work-card-badges" style="margin-bottom: 0.75rem;">
+      <strong class="work-card-sub">{{$.T "admin.suggested_flags"}}:</strong>
+      {{range $k, $v := .SuggestedFlags}}
+        <span class="badge {{levelClass $v.Level}}">{{$k}}: {{$v.Level}}{{if $v.Note}} — {{$v.Note}}{{end}}</span>
+      {{end}}
+    </div>
+  {{end}}
+  <form class="admin-inline-form" method="post" action="{{$.BasePath}}/admin/reports/{{.ID}}/resolve">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+    <button type="submit" name="status" value="resolved" class="btn btn-primary btn-sm"
+            data-confirm data-confirm-msg="{{$.T "admin.report.resolve_confirm"}}">{{$.T "admin.resolve"}}</button>
+    <button type="submit" name="status" value="dismissed" class="btn btn-secondary btn-sm"
+            data-confirm data-confirm-msg="{{$.T "admin.report.dismiss_confirm"}}">{{$.T "admin.dismiss"}}</button>
+  </form>
+</section>
+{{end}}
 {{end}}

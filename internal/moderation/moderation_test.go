@@ -76,7 +76,15 @@ func assignRowValues(vals []any, dest ...any) error {
 		case *int16:
 			*d = vals[i].(int16)
 		case *int:
-			*d = vals[i].(int)
+			// pgx returns COUNT(*) as int64; mirror its int64->int coercion.
+			switch v := vals[i].(type) {
+			case int:
+				*d = v
+			case int64:
+				*d = int(v)
+			default:
+				panic(fmt.Sprintf("unsupported fake scan value %T for *int", vals[i]))
+			}
 		case *string:
 			*d = vals[i].(string)
 		case *bool:
@@ -1322,5 +1330,107 @@ func TestModerationRepoPostgresLifecycle(t *testing.T) {
 	}
 	if _, err := repo.GetHelperProfile(ctx, suffix+"_missing_user"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for missing helper, got %v", err)
+	}
+}
+
+func TestListRecentActivity(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("scans_merged_rows_in_order", func(t *testing.T) {
+		fdb := &fakeDB{
+			queryRows: []pgx.Rows{&fakeRows{rows: [][]any{
+				{int64(11), "submission", "approved", "test-slug", "Test Work", "Admin", time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)},
+				{int64(7), "report", "dismissed", "", "", "", time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)},
+			}}},
+		}
+		repo := &Repo{db: fdb}
+		acts, err := repo.ListRecentActivity(ctx, 15)
+		if err != nil {
+			t.Fatalf("ListRecentActivity: %v", err)
+		}
+		if len(acts) != 2 {
+			t.Fatalf("len = %d, want 2", len(acts))
+		}
+		a0 := acts[0]
+		if a0.ID != 11 || a0.Kind != "submission" || a0.Action != "approved" ||
+			a0.WorkSlug != "test-slug" || a0.WorkTitle != "Test Work" || a0.AdminName != "Admin" {
+			t.Fatalf("row0 = %+v", a0)
+		}
+		a1 := acts[1]
+		if a1.Kind != "report" || a1.Action != "dismissed" || a1.WorkSlug != "" || a1.AdminName != "" {
+			t.Fatalf("row1 = %+v", a1)
+		}
+		if !a1.ReviewedAt.Equal(time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)) {
+			t.Fatalf("row1 time = %v", a1.ReviewedAt)
+		}
+	})
+
+	t.Run("sql_shape_union_all_ordered_limited", func(t *testing.T) {
+		fdb := &fakeDB{}
+		repo := &Repo{db: fdb}
+		if _, err := repo.ListRecentActivity(ctx, 15); err != nil {
+			t.Fatalf("ListRecentActivity: %v", err)
+		}
+		if len(fdb.calls) != 1 {
+			t.Fatalf("calls = %d, want 1", len(fdb.calls))
+		}
+		sql := strings.ToLower(fdb.calls[0].sql)
+		for _, want := range []string{"union all", "order by reviewed_at desc", "limit $1", "reviewed_at is not null"} {
+			if !strings.Contains(sql, want) {
+				t.Fatalf("SQL missing %q:\n%s", want, fdb.calls[0].sql)
+			}
+		}
+	})
+
+	t.Run("clamps_limit", func(t *testing.T) {
+		fdb := &fakeDB{}
+		repo := &Repo{db: fdb}
+		if _, err := repo.ListRecentActivity(ctx, 0); err != nil {
+			t.Fatalf("ListRecentActivity: %v", err)
+		}
+		if got := fdb.calls[0].args[0].(int); got != defaultListLimit {
+			t.Fatalf("limit arg = %d, want %d", got, defaultListLimit)
+		}
+	})
+}
+
+func TestCountApprovedRecent(t *testing.T) {
+	ctx := context.Background()
+	fdb := &fakeDB{rowResults: []pgx.Row{fakeRow{values: []any{int64(4)}}}}
+	repo := &Repo{db: fdb}
+	n, err := repo.CountApprovedRecent(ctx, 7)
+	if err != nil {
+		t.Fatalf("CountApprovedRecent: %v", err)
+	}
+	if n != 4 {
+		t.Fatalf("n = %d, want 4", n)
+	}
+	sql := strings.ToLower(fdb.calls[0].sql)
+	if !strings.Contains(sql, "status = 'approved'") || !strings.Contains(sql, "interval '1 day'") {
+		t.Fatalf("SQL shape wrong:\n%s", fdb.calls[0].sql)
+	}
+	if got := fdb.calls[0].args[0].(int); got != 7 {
+		t.Fatalf("days arg = %d, want 7", got)
+	}
+}
+
+func TestCountPendingSubmissionsBefore(t *testing.T) {
+	ctx := context.Background()
+	fdb := &fakeDB{rowResults: []pgx.Row{fakeRow{values: []any{int64(2)}}}}
+	repo := &Repo{db: fdb}
+	at := time.Date(2026, 11, 29, 8, 30, 0, 0, time.UTC)
+	n, err := repo.CountPendingSubmissionsBefore(ctx, at, 33)
+	if err != nil {
+		t.Fatalf("CountPendingSubmissionsBefore: %v", err)
+	}
+	if n != 2 {
+		t.Fatalf("n = %d, want 2", n)
+	}
+	sql := strings.ToLower(fdb.calls[0].sql)
+	if !strings.Contains(sql, "(created_at, id) < ($1, $2)") {
+		t.Fatalf("SQL shape wrong:\n%s", fdb.calls[0].sql)
+	}
+	if len(fdb.calls[0].args) != 2 {
+		t.Fatalf("args = %v, want 2", fdb.calls[0].args)
 	}
 }

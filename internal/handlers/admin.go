@@ -74,6 +74,8 @@ type adminQueueItem struct {
 	TargetIsFeatured    bool
 	TargetFeaturedOrder int
 	TargetKurdolphinURL string
+	// RowTitle is the best display title for compact queue rows.
+	RowTitle string
 	// MaxLevel is derived from the payload flags for compact list badges.
 	MaxLevel int16
 }
@@ -87,19 +89,24 @@ type adminPageView struct {
 	Counts  adminCounts
 
 	// Section-specific payloads.
-	Sub        *moderation.Submission
-	Queue      []adminQueueItem
-	Reports    []moderation.Report
-	Featured   []catalog.Work
-	Flags      []catalog.GuideFlag
-	Settings   []settings.SettingView
-	NotPending bool
+	Sub            *moderation.Submission
+	Queue          []adminQueueItem
+	Reports        []moderation.Report
+	Featured       []catalog.Work
+	Flags          []catalog.GuideFlag
+	Settings       []settings.SettingView
+	NotPending     bool
+	Activity       []moderation.Activity
+	ApprovedRecent int
+	Tab            string
+	Remaining      int
+	RemainingTotal int
 }
 
 func (s *server) buildAdminNav(c adminCounts) []adminSection {
 	return []adminSection{
 		{Key: "dashboard", Href: "/admin", LabelKey: "admin.section.dashboard", Icon: adminIcons.Dashboard},
-		{Key: "submissions", Href: "/admin/submissions", LabelKey: "admin.section.submissions", DescKey: "admin.section.submissions_desc", Icon: adminIcons.Submissions, Count: c.PendingSubmissions},
+		{Key: "queue", Href: "/admin/queue", LabelKey: "admin.section.queue", DescKey: "admin.section.submissions_desc", Icon: adminIcons.Submissions, Count: c.PendingSubmissions},
 		{Key: "reports", Href: "/admin/reports", LabelKey: "admin.section.reports", DescKey: "admin.section.reports_desc", Icon: adminIcons.Reports, Count: c.PendingReports},
 		{Key: "featured", Href: "/admin/featured", LabelKey: "admin.section.featured", DescKey: "admin.section.featured_desc", Icon: adminIcons.Featured},
 		{Key: "flags", Href: "/admin/flags", LabelKey: "admin.section.flags", DescKey: "admin.section.flags_desc", Icon: adminIcons.Flags},
@@ -163,13 +170,27 @@ func (s *server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 	}
 	view := s.adminViewData(r, "dashboard", counts)
 	view.BaseData.Title = s.t(r, "admin.section.dashboard")
+
+	// Recent moderation activity feeds the dashboard timeline; a feed failure
+	// degrades to an empty timeline rather than blocking the whole dashboard.
+	if activity, err := s.deps.Moderation.ListRecentActivity(r.Context(), 15); err == nil {
+		view.Activity = activity
+	} else {
+		log.Printf("admin dashboard activity feed: %v", err)
+	}
+	if approved, err := s.deps.Moderation.CountApprovedRecent(r.Context(), 7); err == nil {
+		view.ApprovedRecent = approved
+	} else {
+		log.Printf("admin dashboard approved-recent count: %v", err)
+	}
+
 	s.renderer.Render(w, http.StatusOK, "admin_dashboard.html", view)
 }
 
 func tabAlias(tab string) string {
 	switch tab {
 	case "queue", "submissions":
-		return "submissions"
+		return "queue"
 	case "reports":
 		return "reports"
 	case "featured":
@@ -184,7 +205,9 @@ func tabAlias(tab string) string {
 }
 
 // handleAdminSubmissions renders the pending submissions list (GET /admin/submissions).
-func (s *server) handleAdminSubmissions(w http.ResponseWriter, r *http.Request) {
+// handleAdminQueue renders the consolidated triage queue (submissions +
+// reports tabs). GET /admin/queue?tab=submissions|reports.
+func (s *server) handleAdminQueue(w http.ResponseWriter, r *http.Request) {
 	if s.deps.Catalog == nil || s.deps.Moderation == nil {
 		s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		return
@@ -194,33 +217,103 @@ func (s *server) handleAdminSubmissions(w http.ResponseWriter, r *http.Request) 
 		s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		return
 	}
-	subs, err := s.deps.Moderation.ListPendingSubmissions(r.Context(), 50)
+
+	tab := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("tab")))
+	if tab != "reports" {
+		tab = "submissions" // unknown or empty tabs fall back to submissions
+	}
+	view := s.adminViewData(r, "queue", counts)
+	view.Tab = tab
+	view.BaseData.Title = s.t(r, "admin.section.queue")
+
+	if tab == "submissions" {
+		subs, err := s.deps.Moderation.ListPendingSubmissions(r.Context(), 50)
+		if err != nil {
+			s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
+			return
+		}
+		loc := i18n.LocaleFromContext(r.Context())
+		for _, sub := range subs {
+			item := adminQueueItem{
+				Submission: sub,
+				MaxLevel:   catalog.ComputeMaxLevel(sub.Payload.Flags),
+				RowTitle:   queueRowTitle(loc, sub),
+			}
+			if sub.TargetWorkID != nil {
+				existing, err := s.deps.Catalog.GetByID(r.Context(), *sub.TargetWorkID)
+				if errors.Is(err, catalog.ErrNotFound) {
+					// Target work vanished; approve falls back to new-work defaults.
+				} else if err != nil {
+					s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
+					return
+				} else {
+					item.HasTarget = true
+					item.TargetTitle, _ = pickLocalizedTitle(loc, *existing)
+					item.TargetIsFeatured = existing.IsFeatured
+					item.TargetFeaturedOrder = existing.FeaturedOrder
+					item.TargetKurdolphinURL = existing.KurdolphinURL
+				}
+			}
+			view.Queue = append(view.Queue, item)
+		}
+	} else {
+		reports, err := s.deps.Moderation.ListPendingReports(r.Context(), 50)
+		if err != nil {
+			s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
+			return
+		}
+		view.Reports = reports
+	}
+	s.renderer.Render(w, http.StatusOK, "admin_queue.html", view)
+}
+
+// queueRowTitle picks the best display title from a submission payload.
+func queueRowTitle(loc string, sub moderation.Submission) string {
+	p := sub.Payload
+	order := []string{p.TitleEN, p.TitleRomaji, p.TitleCKB, p.TitleKMR, p.TitleAR, p.TitleJA}
+	switch loc {
+	case "ckb", "fa":
+		order = []string{p.TitleCKB, p.TitleEN, p.TitleAR, p.TitleKMR, p.TitleRomaji, p.TitleJA}
+	case "ar":
+		order = []string{p.TitleAR, p.TitleCKB, p.TitleEN, p.TitleKMR, p.TitleRomaji, p.TitleJA}
+	case "kmr":
+		order = []string{p.TitleKMR, p.TitleEN, p.TitleCKB, p.TitleRomaji, p.TitleAR, p.TitleJA}
+	}
+	for _, c := range order {
+		if t := strings.TrimSpace(c); t != "" {
+			return t
+		}
+	}
+	if sub.TargetWorkID != nil {
+		return fmt.Sprintf("#%d", *sub.TargetWorkID)
+	}
+	return fmt.Sprintf("#%d", sub.ID)
+}
+
+// handleAdminQueueNext redirects to the oldest pending submission's review
+// page, or back to the queue when nothing is pending (never loops on itself).
+func (s *server) handleAdminQueueNext(w http.ResponseWriter, r *http.Request) {
+	if s.deps.Moderation == nil {
+		s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
+		return
+	}
+	subs, err := s.deps.Moderation.ListPendingSubmissions(r.Context(), 1)
 	if err != nil {
 		s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		return
 	}
-	view := s.adminViewData(r, "submissions", counts)
-	for _, sub := range subs {
-		item := adminQueueItem{Submission: sub, MaxLevel: catalog.ComputeMaxLevel(sub.Payload.Flags)}
-		if sub.TargetWorkID != nil {
-			existing, err := s.deps.Catalog.GetByID(r.Context(), *sub.TargetWorkID)
-			if errors.Is(err, catalog.ErrNotFound) {
-				// Target work vanished; approve falls back to new-work defaults.
-			} else if err != nil {
-				s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
-				return
-			} else {
-				item.HasTarget = true
-				loc := i18n.LocaleFromContext(r.Context())
-				item.TargetTitle, _ = pickLocalizedTitle(loc, *existing)
-				item.TargetIsFeatured = existing.IsFeatured
-				item.TargetFeaturedOrder = existing.FeaturedOrder
-				item.TargetKurdolphinURL = existing.KurdolphinURL
-			}
-		}
-		view.Queue = append(view.Queue, item)
+	prefix := s.pagePrefix(r.Context())
+	if len(subs) == 0 {
+		http.Redirect(w, r, prefix+"/admin/queue", http.StatusSeeOther)
+		return
 	}
-	s.renderer.Render(w, http.StatusOK, "admin_submissions.html", view)
+	http.Redirect(w, r, fmt.Sprintf("%s/admin/submissions/%d", prefix, subs[0].ID), http.StatusSeeOther)
+}
+
+// handleAdminSubmissions redirects the legacy list URL to the queue; the
+// focused review route /admin/submissions/{id} is unchanged.
+func (s *server) handleAdminSubmissions(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, s.pagePrefix(r.Context())+"/admin/queue", http.StatusSeeOther)
 }
 
 // handleAdminSubmissionReview renders one submission for focused review
@@ -293,10 +386,19 @@ func (s *server) handleAdminSubmissionReview(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	view := s.adminViewData(r, "submissions", counts)
+	view := s.adminViewData(r, "queue", counts)
+	view.Tab = "submissions"
 	view.Sub = sub
 	view.Queue = []adminQueueItem{item}
 	view.NotPending = sub.Status != "pending"
+	// "n of m remaining": position of this item in pending order.
+	view.RemainingTotal = counts.PendingSubmissions
+	if before, err := s.deps.Moderation.CountPendingSubmissionsBefore(r.Context(), sub.CreatedAt, sub.ID); err == nil {
+		view.Remaining = counts.PendingSubmissions - (before + 1)
+		if view.Remaining < 0 {
+			view.Remaining = 0
+		}
+	}
 	s.renderer.Render(w, http.StatusOK, "admin_review.html", view)
 }
 
@@ -377,7 +479,13 @@ func (s *server) handleAdminApprove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	warn := s.resolveApprovedPoster(r, workID, sub.Payload.PosterURL, approvedPosterURL)
-	s.redirectAdmin(w, r, "submissions", warn)
+	// Auto-advance triage: clean approvals jump to the next pending item;
+	// poster failures surface on the queue list with the warning flash.
+	if warn {
+		s.redirectAdmin(w, r, "queue", true)
+	} else {
+		http.Redirect(w, r, s.pagePrefix(r.Context())+"/admin/queue/next", http.StatusSeeOther)
+	}
 }
 
 func (s *server) handleAdminReject(w http.ResponseWriter, r *http.Request) {
@@ -409,7 +517,8 @@ func (s *server) handleAdminReject(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.redirectAdmin(w, r, "submissions", false)
+	// Auto-advance to the next pending submission after a clean rejection.
+	http.Redirect(w, r, s.pagePrefix(r.Context())+"/admin/queue/next", http.StatusSeeOther)
 }
 
 func (s *server) handleAdminResolve(w http.ResponseWriter, r *http.Request) {

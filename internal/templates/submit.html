@@ -30,7 +30,7 @@
 </section>
 
 
-<form id="submit-form" class="form-stack" {{if .Error}}data-has-error{{end}} method="post" action="{{.LocalePrefix}}/submit" enctype="multipart/form-data">
+<form id="submit-form" class="form-stack" {{if .Error}}data-has-error{{end}} {{if or .EditingSlug .Form.TargetWorkID}}data-is-edit{{end}} method="post" action="{{.LocalePrefix}}/submit" enctype="multipart/form-data">
   <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
   <input type="hidden" name="target_work_id" value="{{.Form.TargetWorkID}}">
   <input type="hidden" name="external_source" value="{{.Form.ExternalSource}}">
@@ -153,6 +153,7 @@
           {{end}}
         </div>
         <textarea id="sub-synopsis-ckb" class="field-textarea" name="synopsis_ckb" rows="3">{{.Form.SynopsisCKB}}</textarea>
+        <div class="work-card-sub" style="color: var(--lvl-3);" data-translate-error data-error-text="{{.T "submit.translate_error"}}" hidden></div>
       </div>
 
       <div class="field-group">
@@ -177,8 +178,13 @@
   </section>
 
   <section class="panel" data-step="2">
-    <h2 class="panel-title">3. {{.T "submit.flags_heading"}}</h2>
-    <p class="work-card-sub" style="margin-top: -0.3rem;">{{.T "submit.flags_required_hint"}}</p>
+    <div class="section-head" style="margin: 0 0 0.5rem;">
+      <div>
+        <h2 class="panel-title" style="margin-bottom: 0.25rem;">3. {{.T "submit.flags_heading"}}</h2>
+        <p class="work-card-sub" style="margin: 0;">{{.T "submit.flags_required_hint"}}</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" data-set-all-zero>{{.T "submit.set_all_zero"}}</button>
+    </div>
     <div class="form-stack">
       {{range .FlagFields}}
         <div class="flag-input-row" {{if eq .Category "games"}}data-games-only{{end}} {{if .Hidden}}hidden{{end}}>

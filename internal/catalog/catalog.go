@@ -112,6 +112,7 @@ type BrowseFilter struct {
 type SearchFilter struct {
 	Query       string
 	MediaType   string
+	Exception   string
 	StrictClean bool
 	Limit       int
 	Offset      int
@@ -265,6 +266,7 @@ func (r *Repo) SearchWorks(ctx context.Context, f SearchFilter) ([]Work, error) 
 	if normQuery == "" {
 		return r.ListBrowse(ctx, BrowseFilter{
 			MediaType:   f.MediaType,
+			Exception:   f.Exception,
 			StrictClean: f.StrictClean,
 			Limit:       f.Limit,
 			Offset:      f.Offset,
@@ -595,6 +597,7 @@ func buildSearchQuery(rawQuery, normQuery string, f SearchFilter) (string, []any
 	if normQuery == "" {
 		return buildBrowseQuery(BrowseFilter{
 			MediaType:   f.MediaType,
+			Exception:   f.Exception,
 			StrictClean: f.StrictClean,
 			Limit:       f.Limit,
 			Offset:      f.Offset,
@@ -620,6 +623,10 @@ func buildSearchQuery(rawQuery, normQuery string, f SearchFilter) (string, []any
 	if mt := strings.ToLower(strings.TrimSpace(f.MediaType)); mt != "" {
 		args = append(args, mt)
 		conds = append(conds, fmt.Sprintf("media_type = $%d", len(args)))
+	}
+	if ex := strings.TrimSpace(f.Exception); ex != "" {
+		args = append(args, ex)
+		conds = append(conds, fmt.Sprintf("exceptions -> $%d::text = 'true'::jsonb", len(args)))
 	}
 
 	conds = append(conds, `(search_blob LIKE $3 ESCAPE '\' OR similarity(search_blob, $1) > 0.15 OR word_similarity($1, search_blob) > 0.4)`)

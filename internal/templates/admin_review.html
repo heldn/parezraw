@@ -1,50 +1,91 @@
-{{define "content"}}
-<div class="admin-shell">
-  {{template "admin_side_nav" .}}
-  <div class="admin-main">
-    <a class="admin-back-link" href="{{.BasePath}}/admin/submissions">← {{.T "admin.review.back"}}</a>
-    <h1 class="section-title">{{.T "admin.review.title"}} <span class="badge badge-media">#{{.Sub.ID}}</span></h1>
+{{define "admin_content"}}
+<div class="adm-review-head">
+  <a class="admin-back-link" href="{{.BasePath}}/admin/queue">{{if eq .Dir "rtl"}}→{{else}}←{{end}} {{.T "admin.review.back"}}</a>
+  {{if and (not .NotPending) (gt .RemainingTotal 0)}}
+    <span class="adm-remaining">
+      <span data-remaining>{{.Remaining}}</span>/<span data-remaining-total>{{.RemainingTotal}}</span> {{.T "admin.review.remaining"}}
+    </span>
+  {{end}}
+</div>
 
-    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
-    {{if .NotPending}}<div class="alert alert-info">{{.T "admin.review.not_pending"}}</div>{{end}}
+<h1 class="section-title">{{.T "admin.review.title"}} <span class="badge badge-media">#{{.Sub.ID}}</span></h1>
 
-    <section class="panel admin-summary">
-      <dl class="meta-list">
-        <div class="meta-row"><dt class="meta-label">{{.T "submit.media_type"}}</dt><dd style="margin:0;">{{.Sub.Payload.MediaType}}</dd></div>
-        {{if .Sub.SubmitterName}}<div class="meta-row"><dt class="meta-label">{{.T "admin.review.submitted_by"}}</dt><dd style="margin:0;">{{.Sub.SubmitterName}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleCKB}}<div class="meta-row"><dt class="meta-label">title_ckb</dt><dd style="margin:0;">{{.Sub.Payload.TitleCKB}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleKMR}}<div class="meta-row"><dt class="meta-label">title_kmr</dt><dd style="margin:0;">{{.Sub.Payload.TitleKMR}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleEN}}<div class="meta-row"><dt class="meta-label">title_en</dt><dd style="margin:0;">{{.Sub.Payload.TitleEN}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleAR}}<div class="meta-row"><dt class="meta-label">title_ar</dt><dd style="margin:0;">{{.Sub.Payload.TitleAR}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleJA}}<div class="meta-row"><dt class="meta-label">title_ja</dt><dd style="margin:0;">{{.Sub.Payload.TitleJA}}</dd></div>{{end}}
-        {{if .Sub.Payload.TitleRomaji}}<div class="meta-row"><dt class="meta-label">title_romaji</dt><dd style="margin:0;">{{.Sub.Payload.TitleRomaji}}</dd></div>{{end}}
-        {{if .Sub.Payload.SynopsisCKB}}<div class="meta-row"><dt class="meta-label">synopsis_ckb</dt><dd style="margin:0;">{{.Sub.Payload.SynopsisCKB}}</dd></div>{{end}}
-        {{if .Sub.Payload.SynopsisEN}}<div class="meta-row"><dt class="meta-label">synopsis_en</dt><dd style="margin:0;">{{.Sub.Payload.SynopsisEN}}</dd></div>{{end}}
-      </dl>
-    </section>
+{{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+{{if .NotPending}}<div class="alert alert-info">{{.T "admin.review.not_pending"}}</div>{{end}}
 
-    {{with index .Queue 0}}
+{{with index .Queue 0}}
+<div class="adm-review-split">
+  <section class="panel adm-review-submitted">
+    <h2 class="panel-title">{{$.T "admin.review.submitted_side"}}</h2>
+    <dl class="meta-list">
+      {{if .Submission.Payload.PosterURL}}
+        <div class="meta-row">
+          <dt class="meta-label">{{$.T "admin.poster_preview"}}</dt>
+          <dd style="margin:0;">
+            {{if safeHref .Submission.Payload.PosterURL}}
+              <img class="lookup-thumb" style="width: 5.5rem; height: 8rem;" src="{{safeHref .Submission.Payload.PosterURL}}" alt="">
+            {{else}}
+              <span class="badge level-0">{{$.T "admin.has_poster"}} ✓</span>
+            {{end}}
+          </dd>
+        </div>
+      {{end}}
+      <div class="meta-row"><dt class="meta-label">{{$.T "submit.media_type"}}</dt><dd style="margin:0;">{{$.T (printf "media.%s" .Submission.Payload.MediaType)}}</dd></div>
+      {{if .Submission.Payload.ReleaseYear}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.release_year"}}</dt><dd style="margin:0;">{{.Submission.Payload.ReleaseYear}}</dd></div>{{end}}
+      {{if .Submission.SubmitterName}}<div class="meta-row"><dt class="meta-label">{{$.T "admin.review.submitted_by"}}</dt><dd style="margin:0;">{{.Submission.SubmitterName}}</dd></div>{{end}}
+      {{if .Submission.Payload.ExternalSource}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.source"}}</dt><dd style="margin:0;">{{.Submission.Payload.ExternalSource}}{{if .Submission.Payload.ExternalID}} · {{.Submission.Payload.ExternalID}}{{end}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleCKB}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_ckb"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleCKB}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleKMR}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_kmr"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleKMR}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleEN}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_en"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleEN}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleAR}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_ar"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleAR}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleJA}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_ja"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleJA}}</dd></div>{{end}}
+      {{if .Submission.Payload.TitleRomaji}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.title_romaji"}}</dt><dd style="margin:0;">{{.Submission.Payload.TitleRomaji}}</dd></div>{{end}}
+      {{if .Submission.Payload.SynopsisCKB}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.synopsis_ckb"}}</dt><dd style="margin:0;">{{.Submission.Payload.SynopsisCKB}}</dd></div>{{end}}
+      {{if .Submission.Payload.SynopsisEN}}<div class="meta-row"><dt class="meta-label">{{$.T "submit.synopsis_en"}}</dt><dd style="margin:0;">{{.Submission.Payload.SynopsisEN}}</dd></div>{{end}}
+    </dl>
+
+    {{if .HasTarget}}
+      <div class="alert alert-info">{{$.T "admin.review.is_edit"}} — {{.TargetTitle}}</div>
+    {{end}}
+
+    {{if .FlagFields}}
+      <h3 class="panel-title">{{$.T "admin.flags"}}</h3>
+      <ul class="adm-flag-summary">
+        {{range .FlagFields}}
+          <li><span class="badge {{levelClass .Level}}">{{.Level}}</span> {{.Label}}{{if .Note}} — <em>{{.Note}}</em>{{end}}</li>
+        {{end}}
+      </ul>
+    {{end}}
+    {{if .ExceptionFields}}
+      <div class="filter-group">
+        {{range .ExceptionFields}}{{if .Checked}}<span class="badge level-0">{{.Label}}</span>{{end}}{{end}}
+      </div>
+    {{end}}
+  </section>
+
+  <section class="adm-review-decision">
     <form method="post" action="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}/approve" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
       <input type="hidden" name="flags_submitted" value="1">
 
-      <section class="panel">
-        <h2 class="panel-title">{{$.T "admin.review.edit_titles"}}</h2>
+      <div class="panel">
+        <h2 class="panel-title">{{$.T "admin.review.decision_side"}}</h2>
+        <p class="adm-hint">{{$.T "admin.review.approve_hint"}}</p>
         <div class="admin-fields">
-          <label class="admin-field"><span class="field-label">title_ckb</span>
+          <label class="admin-field"><span class="field-label">{{$.T "submit.title_ckb"}}</span>
             <input class="field-input" name="title_ckb" value="{{.Submission.Payload.TitleCKB}}"></label>
-          <label class="admin-field"><span class="field-label">title_kmr</span>
+          <label class="admin-field"><span class="field-label">{{$.T "submit.title_kmr"}}</span>
             <input class="field-input" name="title_kmr" value="{{.Submission.Payload.TitleKMR}}"></label>
-          <label class="admin-field"><span class="field-label">title_en</span>
+          <label class="admin-field"><span class="field-label">{{$.T "submit.title_en"}}</span>
             <input class="field-input" name="title_en" value="{{.Submission.Payload.TitleEN}}"></label>
-          <label class="admin-field"><span class="field-label">title_ar</span>
+          <label class="admin-field"><span class="field-label">{{$.T "submit.title_ar"}}</span>
             <input class="field-input" name="title_ar" value="{{.Submission.Payload.TitleAR}}"></label>
-          <label class="admin-field admin-field-wide"><span class="field-label">synopsis_ckb</span>
-            <input class="field-input" name="synopsis_ckb" value="{{.Submission.Payload.SynopsisCKB}}"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "submit.synopsis_ckb"}}</span>
+            <textarea class="field-textarea" name="synopsis_ckb" rows="3">{{.Submission.Payload.SynopsisCKB}}</textarea></label>
         </div>
-      </section>
+      </div>
 
-      <section class="panel">
+      <div class="panel">
         <h2 class="panel-title">{{$.T "admin.flags"}}</h2>
         <div class="admin-flag-grid">
           {{range .FlagFields}}
@@ -56,7 +97,7 @@
               <option value="2" {{if eq .Level 2}}selected{{end}}>2</option>
               <option value="3" {{if eq .Level 3}}selected{{end}}>3</option>
             </select>
-            <input class="field-input" name="note_{{.Key}}" value="{{.Note}}" placeholder="note">
+            <input class="field-input" name="note_{{.Key}}" value="{{.Note}}" placeholder="{{$.T "submit.note_placeholder"}}">
           </div>
           {{end}}
         </div>
@@ -65,9 +106,9 @@
           <label class="toggle-label chip"><input type="checkbox" name="exception_{{.Key}}" value="1" {{if .Checked}}checked{{end}}> {{.Label}}</label>
           {{end}}
         </div>
-      </section>
+      </div>
 
-      <section class="panel">
+      <div class="panel">
         <h2 class="panel-title">{{$.T "admin.section.featured"}}</h2>
         <div class="admin-fields">
           <label class="toggle-label chip admin-featured-toggle"><input type="hidden" name="is_featured" value="0"><input type="checkbox" name="is_featured" value="1" {{if .TargetIsFeatured}}checked{{end}}> {{$.T "admin.is_featured"}}</label>
@@ -77,21 +118,24 @@
             <input class="field-input" name="kurdolphin_url" value="{{.TargetKurdolphinURL}}"></label>
           <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "admin.admin_note"}}</span>
             <input class="field-input" name="admin_note"></label>
-          <label class="admin-field admin-field-wide"><span class="field-label">poster_file</span>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "submit.poster_upload"}}</span>
             <input class="field-input" type="file" name="poster_file"></label>
         </div>
         <div class="admin-actions">
           <button type="submit" class="btn btn-primary">{{$.T "admin.approve"}}</button>
         </div>
-      </section>
+      </div>
     </form>
 
-    <form class="admin-reject" method="post" action="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}/reject">
+    <form class="admin-reject panel" method="post" action="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}/reject">
       <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-      <input class="field-input" name="admin_note" placeholder="{{$.T "admin.admin_note"}}">
-      <button type="submit" class="btn btn-danger">{{$.T "admin.reject"}}</button>
+      <p class="adm-hint">{{$.T "admin.review.reject_hint"}}</p>
+      <div class="admin-actions">
+        <input class="field-input" name="admin_note" placeholder="{{$.T "admin.admin_note"}}">
+        <button type="submit" class="btn btn-danger">{{$.T "admin.reject"}}</button>
+      </div>
     </form>
-    {{end}}
-  </div>
+  </section>
 </div>
+{{end}}
 {{end}}

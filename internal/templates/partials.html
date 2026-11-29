@@ -1,20 +1,3 @@
-{{define "admin_side_nav"}}
-<aside class="admin-side">
-  <nav class="admin-nav" aria-label="Admin sections">
-    {{range .Nav}}
-      <a class="admin-nav-link {{if eq .Key $.Active}}active{{end}}" href="{{$.BasePath}}{{.Href}}">
-        {{.Icon}}
-        <span class="admin-nav-text">
-          <span class="admin-nav-label">{{$.T .LabelKey}}</span>
-          {{if .DescKey}}<span class="admin-nav-desc">{{$.T .DescKey}}</span>{{end}}
-        </span>
-        {{if gt .Count 0}}<span class="admin-nav-count">{{.Count}}</span>{{end}}
-      </a>
-    {{end}}
-  </nav>
-</aside>
-{{end}}
-
 {{define "work_card"}}
 <article class="work-card {{if .WarningBadge}}work-card-warning{{end}}">
   <a href="{{.URL}}" class="work-poster-wrap">

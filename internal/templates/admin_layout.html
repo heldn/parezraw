@@ -1,0 +1,68 @@
+{{define "admin_layout"}}<!DOCTYPE html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Title}}{{.Title}} — {{.T "site.name"}}{{else}}{{.T "site.name"}} Admin{{end}}</title>
+  {{if .CSRFToken}}<meta name="csrf-token" content="{{.CSRFToken}}">{{end}}
+  <meta name="base-path" content="{{.BasePath}}">
+  <meta name="theme-color" content="#081713">
+  <link rel="icon" type="image/png" href="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}">
+  <link rel="apple-touch-icon" href="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}">
+  <link rel="preload" href="{{.BasePath}}/static/css/fonts/vazirmatn-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{.BasePath}}/static/css/app.css?v={{.AssetVersion}}">
+</head>
+<body class="admin-body">
+  <div class="adm-shell">
+    <aside class="adm-side">
+      <a class="adm-brand" href="{{.BasePath}}/admin">
+        <img class="brand-logo" src="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}" alt="" width="34" height="34">
+        <span class="adm-brand-name">Parezraw <em>Admin</em></span>
+      </a>
+
+      <nav class="adm-nav" aria-label="Admin">
+        {{range .Nav}}
+        <a class="adm-nav-link {{if eq $.Active .Key}}active{{end}}" href="{{$.BasePath}}{{.Href}}">
+          {{.Icon}}
+          <span class="adm-label">{{$.T .LabelKey}}</span>
+          {{if gt .Count 0}}<span class="adm-badge">{{.Count}}</span>{{end}}
+        </a>
+        {{end}}
+      </nav>
+
+      <a class="adm-back" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>
+        <span class="adm-label">{{.T "admin.view_site"}}</span>
+      </a>
+    </aside>
+
+    <div class="adm-maincol">
+      <header class="adm-topbar">
+        <span class="adm-topbar-title">{{if .Title}}{{.Title}}{{else}}{{.T "admin.section.dashboard"}}{{end}}</span>
+        <div class="adm-topbar-actions">
+          <label class="sr-only" for="admin-lang-select">{{.T "nav.language"}}</label>
+          <select id="admin-lang-select" class="lang-select" data-lang-switch>
+            {{range .Locales}}
+              <option value="{{.URL}}" {{if .Selected}}selected{{end}}>{{.Label}}</option>
+            {{end}}
+          </select>
+          {{if .User}}
+            <span class="user-pill" title="{{.T "nav.account"}}">{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</span>
+            <form class="inline-form" method="post" action="{{.LocalePrefix}}/logout">
+              <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+              <button type="submit" class="btn btn-secondary btn-sm">{{.T "nav.logout"}}</button>
+            </form>
+          {{end}}
+        </div>
+      </header>
+
+      <main class="adm-content">
+        {{block "admin_content" .}}{{end}}
+      </main>
+    </div>
+  </div>
+
+  <script src="{{.BasePath}}/static/js/app.js?v={{.AssetVersion}}" defer></script>
+</body>
+</html>
+{{end}}

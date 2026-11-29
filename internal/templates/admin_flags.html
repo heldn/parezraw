@@ -1,8 +1,5 @@
-{{define "content"}}
-<div class="admin-shell">
-  {{template "admin_side_nav" .}}
-  <div class="admin-main">
-    <h1 class="section-title">{{.T "admin.section.flags"}}</h1>
+{{define "admin_content"}}
+<h1 class="section-title">{{.T "admin.section.flags"}}</h1>
     {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
     {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 
@@ -33,8 +30,8 @@
         </div>
         <div class="admin-fields" style="margin-top: 0.8rem;">
           {{range .Locales}}
-          <label class="admin-field"><span class="field-label">{{$.T "admin.field.description"}} · {{.Label}}</span>
-            <input class="field-input" name="descriptions_{{.Code}}" dir="{{.Dir}}"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "admin.field.description"}} · {{.Label}}</span>
+            <textarea class="field-input" name="descriptions_{{.Code}}" dir="{{.Dir}}" rows="2"></textarea></label>
           {{end}}
         </div>
         <div class="admin-actions">
@@ -88,6 +85,4 @@
       </details>
     </section>
     {{end}}
-  </div>
-</div>
 {{end}}

@@ -97,6 +97,9 @@ type CardReason struct {
 // Renderer compiles embedded HTML page templates cloned from layout.html + partials.html.
 type Renderer struct {
 	pages map[string]*template.Template
+	// adminPages lists pages that define their own admin_content block and are
+	// rendered inside the dedicated admin shell rather than the site layout.
+	adminPages map[string]bool
 }
 
 // New parses all embedded templates into per-page template clones.
@@ -104,11 +107,20 @@ func New() (*Renderer, error) {
 	funcMap := template.FuncMap{
 		"add": func(a, b int) int { return a + b },
 		"sub": func(a, b int) int { return a - b },
-		"levelClass": func(lvl int16) string {
-			if lvl < 0 || lvl > 3 {
+		"levelClass": func(lvl any) string {
+			var v int64
+			switch n := lvl.(type) {
+			case int16:
+				v = int64(n)
+			case int:
+				v = int64(n)
+			default:
 				return "level-0"
 			}
-			return fmt.Sprintf("level-%d", lvl)
+			if v < 0 || v > 3 {
+				return "level-0"
+			}
+			return fmt.Sprintf("level-%d", v)
 		},
 		"safeHref": func(raw string) template.URL {
 			u, err := url.Parse(strings.TrimSpace(raw))
@@ -123,7 +135,7 @@ func New() (*Renderer, error) {
 		"join": strings.Join,
 	}
 
-	base, err := template.New("base").Funcs(funcMap).ParseFS(templateFS, "layout.html", "partials.html")
+	base, err := template.New("base").Funcs(funcMap).ParseFS(templateFS, "layout.html", "admin_layout.html", "partials.html")
 	if err != nil {
 		return nil, fmt.Errorf("parsing base templates: %w", err)
 	}
@@ -134,10 +146,17 @@ func New() (*Renderer, error) {
 	}
 
 	pages := make(map[string]*template.Template)
+	adminPages := make(map[string]bool)
 	for _, file := range matches {
 		name := path.Base(file)
-		if name == "layout.html" || name == "partials.html" {
+		if name == "layout.html" || name == "admin_layout.html" || name == "partials.html" {
 			continue
+		}
+		// Probe the page file standalone: which templates does IT define?
+		// (Clone deep-copies trees, so tree-identity against the base cannot
+		// distinguish a page's own admin_content define from the inherited one.)
+		if probe, err := template.New("probe").Funcs(funcMap).ParseFS(templateFS, name); err == nil && probe.Lookup("admin_content") != nil {
+			adminPages[name] = true
 		}
 		clone, err := base.Clone()
 		if err != nil {
@@ -149,7 +168,10 @@ func New() (*Renderer, error) {
 		pages[name] = clone
 	}
 
-	return &Renderer{pages: pages}, nil
+	return &Renderer{
+		pages:      pages,
+		adminPages: adminPages,
+	}, nil
 }
 
 // Render executes page inside layout.html and writes the buffered HTML response.
@@ -160,7 +182,13 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data a
 		return
 	}
 	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "layout", data); err != nil {
+	// Pages that define admin_content render inside the dedicated admin shell;
+	// everything else uses the public site layout.
+	root := "layout"
+	if r.adminPages[page] {
+		root = "admin_layout"
+	}
+	if err := tmpl.ExecuteTemplate(&buf, root, data); err != nil {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}

@@ -179,15 +179,18 @@ type recordedReport struct {
 }
 
 type fakeModeration struct {
-	mu           sync.Mutex
-	submissions  []recordedSubmission
-	reports      []recordedReport
-	helpers      map[string]moderation.HelperSummary
-	existingExt  map[string]bool
-	validFlags   map[string]bool
-	validEx      map[string]bool
-	nextSubID    int64
-	nextReportID int64
+	mu             sync.Mutex
+	submissions    []recordedSubmission
+	reports        []recordedReport
+	pendingSubs    []moderation.Submission
+	activity       []moderation.Activity
+	approvedRecent int
+	helpers        map[string]moderation.HelperSummary
+	existingExt    map[string]bool
+	validFlags     map[string]bool
+	validEx        map[string]bool
+	nextSubID      int64
+	nextReportID   int64
 }
 
 func (m *fakeModeration) CreateSubmission(_ context.Context, userID *int64, ipHash string, p moderation.SubmissionPayload) (int64, error) {
@@ -230,6 +233,27 @@ func (m *fakeModeration) CountPendingReports(_ context.Context) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.reports), nil
+}
+
+func (m *fakeModeration) ListRecentActivity(_ context.Context, limit int) ([]moderation.Activity, error) {
+	if len(m.activity) > limit {
+		return m.activity[:limit], nil
+	}
+	return m.activity, nil
+}
+
+func (m *fakeModeration) CountApprovedRecent(_ context.Context, _ int) (int, error) {
+	return m.approvedRecent, nil
+}
+
+func (m *fakeModeration) CountPendingSubmissionsBefore(_ context.Context, createdAt time.Time, id int64) (int, error) {
+	n := 0
+	for _, s := range m.pendingSubs {
+		if s.CreatedAt.Before(createdAt) || (s.CreatedAt.Equal(createdAt) && s.ID < id) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *fakeModeration) ListPendingSubmissions(_ context.Context, _ int) ([]moderation.Submission, error) {

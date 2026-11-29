@@ -74,8 +74,10 @@ type searchView struct {
 	Query       string
 	HasQuery    bool
 	MediaType   string
+	Exception   string
 	StrictClean bool
 	MediaTypes  []mediaOption
+	Exceptions  []templates.ExceptionBadge
 	Works       []templates.WorkCard
 	Page        int
 	HasPrev     bool
@@ -234,6 +236,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	normQuery := search.Normalize(rawQuery)
 	hasQuery := normQuery != ""
 	mediaType := normalizeMediaTypeFilter(r.URL.Query().Get("type"))
+	exception := strings.TrimSpace(r.URL.Query().Get("exception"))
 	strict := isTruthyParam(r.URL.Query().Get("strict"))
 	page := parsePage(r.URL.Query().Get("page"))
 	offset := (page - 1) * browsePageSize
@@ -246,6 +249,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			works, err = s.deps.Catalog.SearchWorks(ctx, catalog.SearchFilter{
 				Query:       rawQuery,
 				MediaType:   mediaType,
+				Exception:   exception,
 				StrictClean: strict,
 				Limit:       browsePageSize + 1,
 				Offset:      offset,
@@ -253,6 +257,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			works, err = s.deps.Catalog.ListBrowse(ctx, catalog.BrowseFilter{
 				MediaType:   mediaType,
+				Exception:   exception,
 				StrictClean: strict,
 				Limit:       browsePageSize + 1,
 				Offset:      offset,
@@ -292,8 +297,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Query:       rawQuery,
 		HasQuery:    hasQuery,
 		MediaType:   mediaType,
+		Exception:   exception,
 		StrictClean: strict,
 		MediaTypes:  s.mediaOptions(loc),
+		Exceptions:  s.exceptionOptions(loc, guideFlags),
 		Works:       cards,
 		Page:        page,
 		HasPrev:     page > 1,

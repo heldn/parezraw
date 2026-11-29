@@ -480,19 +480,25 @@ func TestAdminQueueTabRendersPendingSubmissions(t *testing.T) {
 	f := newAdminFixtures(t)
 	admin := f.loginAs(t, "admin")
 
-	rec := adminGet(t, f, "/admin/submissions", admin)
+	rec := adminGet(t, f, "/admin/queue", admin)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /admin/submissions status = %d, want 200", rec.Code)
+		t.Fatalf("GET /admin/queue status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
 	if !strings.Contains(body, "Brand New Clean Work") {
-		t.Fatalf("submissions list must show pending submission title")
+		t.Fatalf("queue must show pending submission title")
 	}
 	if !strings.Contains(body, "/admin/submissions/23") {
-		t.Fatalf("submissions list must link to the review page")
+		t.Fatalf("queue must link to the review page")
 	}
-	if !strings.Contains(body, "/admin/reports") {
-		t.Fatalf("submissions page must render the admin side navigation")
+	if !strings.Contains(body, "adm-shell") {
+		t.Fatalf("queue must render inside the admin shell")
+	}
+
+	// Legacy list URL redirects to the queue.
+	recLegacy := adminGet(t, f, "/admin/submissions", admin)
+	if recLegacy.Code != http.StatusSeeOther {
+		t.Fatalf("GET /admin/submissions (legacy) = %d, want 303", recLegacy.Code)
 	}
 }
 
@@ -954,7 +960,7 @@ func TestAdminApproveCheckboxUploadValidationAndTabs(t *testing.T) {
 	}
 
 	// 6. GET every admin section renders 200 without missing-key placeholders or panics.
-	for _, section := range []string{"", "/submissions", "/reports", "/featured", "/flags", "/settings", "/submissions/23"} {
+	for _, section := range []string{"", "/queue", "/reports", "/featured", "/flags", "/settings", "/submissions/23"} {
 		recTab := adminGet(t, f, "/admin"+section, admin)
 		if recTab.Code != http.StatusOK {
 			t.Fatalf("GET /admin%s = %d, want 200", section, recTab.Code)
@@ -1022,5 +1028,285 @@ func TestAccountPasswordChange(t *testing.T) {
 	}
 	if _, err := f.auth.Authenticate(context.Background(), "user-helper", "pw-helper"); err == nil {
 		t.Fatalf("old password must no longer authenticate")
+	}
+}
+
+func TestAdminDashboardShowsActivityAndCards(t *testing.T) {
+	f := newAdminFixtures(t)
+	f.mod.mu.Lock()
+	f.mod.activity = []moderation.Activity{{
+		ID: 5, Kind: "submission", Action: "approved",
+		WorkSlug: "approved-work", WorkTitle: "Approved Work",
+		AdminName: "Admin", ReviewedAt: time.Now(),
+	}}
+	f.mod.approvedRecent = 3
+	f.mod.mu.Unlock()
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /admin = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `href="/admin/queue/next"`) {
+		t.Error("dashboard missing review-oldest action linking /admin/queue/next")
+	}
+	if !strings.Contains(body, "Approved Work") {
+		t.Error("activity feed missing seeded entry")
+	}
+	if !strings.Contains(body, `data-approved-recent>3<`) {
+		t.Error("approved-last-7-days count missing or wrong")
+	}
+	if strings.Contains(body, `class="site-header"`) {
+		t.Error("dashboard must render inside the admin shell, not the site layout")
+	}
+}
+
+func (m *adminFakeModeration) ListRecentActivity(_ context.Context, limit int) ([]moderation.Activity, error) {
+	if len(m.activity) > limit {
+		return m.activity[:limit], nil
+	}
+	return m.activity, nil
+}
+
+func (m *adminFakeModeration) CountApprovedRecent(_ context.Context, _ int) (int, error) {
+	return m.approvedRecent, nil
+}
+
+func (m *adminFakeModeration) CountPendingSubmissionsBefore(_ context.Context, createdAt time.Time, id int64) (int, error) {
+	n := 0
+	for _, s := range m.pendingSubs {
+		if s.CreatedAt.Before(createdAt) || (s.CreatedAt.Equal(createdAt) && s.ID < id) {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func TestAdminQueueTabsAndRows(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/queue", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /admin/queue = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Clean Journey (updated)") {
+		t.Error("queue submissions tab missing seeded pending submission title")
+	}
+	if strings.Contains(body, "rating seems wrong") {
+		t.Error("submissions tab must not show report rows")
+	}
+
+	recR := adminGet(t, f, "/admin/queue?tab=reports", admin)
+	if recR.Code != http.StatusOK {
+		t.Fatalf("GET /admin/queue?tab=reports = %d, want 200", recR.Code)
+	}
+	if !strings.Contains(recR.Body.String(), "rating seems wrong") {
+		t.Error("reports tab missing seeded report reason")
+	}
+
+	// Unknown tab falls back to submissions rather than erroring.
+	recB := adminGet(t, f, "/admin/queue?tab=bogus", admin)
+	if recB.Code != http.StatusOK {
+		t.Fatalf("GET /admin/queue?tab=bogus = %d, want 200", recB.Code)
+	}
+	if !strings.Contains(recB.Body.String(), "Clean Journey (updated)") {
+		t.Error("bogus tab must fall back to the submissions tab")
+	}
+}
+
+func TestAdminQueueNextRedirects(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/queue/next", admin)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("GET /admin/queue/next = %d, want 303", rec.Code)
+	}
+	want := fmt.Sprintf("/admin/submissions/%d", f.mod.pendingSubs[0].ID)
+	if !strings.HasSuffix(rec.Header().Get("Location"), want) {
+		t.Fatalf("Location = %q, want suffix %q", rec.Header().Get("Location"), want)
+	}
+
+	// Clear the queue: next must land on the queue page, never loop on itself.
+	f.mod.mu.Lock()
+	f.mod.pendingSubs = nil
+	f.mod.mu.Unlock()
+	rec2 := adminGet(t, f, "/admin/queue/next", admin)
+	if rec2.Code != http.StatusSeeOther {
+		t.Fatalf("GET /admin/queue/next (empty) = %d, want 303", rec2.Code)
+	}
+	if !strings.HasSuffix(rec2.Header().Get("Location"), "/admin/queue") {
+		t.Fatalf("empty-queue Location = %q, want /admin/queue", rec2.Header().Get("Location"))
+	}
+	if strings.Contains(rec2.Header().Get("Location"), "/admin/queue/next") {
+		t.Fatal("empty-queue redirect must not loop on /admin/queue/next")
+	}
+}
+
+func TestLegacySubmissionsListRedirects(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/submissions", admin)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("GET /admin/submissions = %d, want 303", rec.Code)
+	}
+	if !strings.HasSuffix(rec.Header().Get("Location"), "/admin/queue") {
+		t.Fatalf("Location = %q, want /admin/queue", rec.Header().Get("Location"))
+	}
+
+	recRev := adminGet(t, f, "/admin/submissions/21", admin)
+	if recRev.Code != http.StatusOK {
+		t.Fatalf("GET /admin/submissions/21 = %d, want 200", recRev.Code)
+	}
+}
+
+func TestReviewPageTwoColumnAndCounter(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/submissions/21", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET review = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "adm-review-split") {
+		t.Error("review page must use the side-by-side split layout")
+	}
+	if !strings.Contains(body, `data-remaining>3<`) {
+		t.Errorf("review page must show 3 remaining after the oldest of 4 pending (got marker missing)")
+	}
+	if !strings.Contains(body, `data-remaining-total>4<`) {
+		t.Error("review page must show the total pending count")
+	}
+
+	// A submission whose target work vanished must still render.
+	f.mod.mu.Lock()
+	ghost := &moderation.Submission{
+		ID:           30,
+		TargetWorkID: ptrInt64(999),
+		Payload: moderation.SubmissionPayload{
+			TargetWorkID: ptrInt64(999),
+			MediaType:    "anime",
+			TitleEN:      "Ghost Target Work",
+		},
+		Status: "pending",
+	}
+	f.mod.pendingSubs = append(f.mod.pendingSubs, *ghost)
+	f.mod.byID[30] = ghost
+	f.mod.mu.Unlock()
+
+	recGhost := adminGet(t, f, "/admin/submissions/30", admin)
+	if recGhost.Code != http.StatusOK {
+		t.Fatalf("GET review (missing target work) = %d, want 200", recGhost.Code)
+	}
+}
+
+func TestApproveRedirectsToNext(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	form := url.Values{"csrf_token": {adminCSRFCookie.Value}}
+	rec := adminPostForm(t, f, "/admin/submissions/23/approve", form, admin)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("approve = %d, want 303", rec.Code)
+	}
+	if !strings.HasSuffix(rec.Header().Get("Location"), "/admin/queue/next") {
+		t.Fatalf("approve Location = %q, want suffix /admin/queue/next", rec.Header().Get("Location"))
+	}
+
+	recRej := adminPostForm(t, f, "/admin/submissions/21/reject", url.Values{"csrf_token": {adminCSRFCookie.Value}}, admin)
+	if recRej.Code != http.StatusSeeOther {
+		t.Fatalf("reject = %d, want 303", recRej.Code)
+	}
+	if !strings.HasSuffix(recRej.Header().Get("Location"), "/admin/queue/next") {
+		t.Fatalf("reject Location = %q, want suffix /admin/queue/next", recRej.Header().Get("Location"))
+	}
+}
+
+func TestAdminReportsInlineActions(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/reports", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /admin/reports = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "adm-shell") {
+		t.Error("reports page must render inside the admin shell")
+	}
+	for _, want := range []string{
+		`action="/admin/reports/9/resolve"`,
+		`name="status" value="resolved"`,
+		`name="status" value="dismissed"`,
+		`data-confirm`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("reports page missing %q", want)
+		}
+	}
+}
+
+func TestDashboardAndReportLinksWorkInDefaultLocale(t *testing.T) {
+	f := newAdminFixtures(t)
+	f.mod.mu.Lock()
+	f.mod.activity = []moderation.Activity{{
+		ID: 5, Kind: "submission", Action: "approved",
+		WorkSlug: "approved-work", WorkTitle: "Approved Work",
+		AdminName: "Admin", ReviewedAt: time.Now(),
+	}}
+	f.mod.mu.Unlock()
+	admin := f.loginAs(t, "admin")
+
+	// Default locale (ckb) has no URL prefix: /ckb/work/... must never appear.
+	rec := adminGet(t, f, "/admin", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /admin = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `href="/work/approved-work"`) {
+		t.Errorf("dashboard activity link must be /work/approved-work in ckb, got body without it")
+	}
+	if strings.Contains(body, "/ckb/work/") {
+		t.Error("dashboard emits /ckb/work/ links which 404 (ckb has no URL prefix)")
+	}
+
+	recR := adminGet(t, f, "/admin/reports", admin)
+	if recR.Code != http.StatusOK {
+		t.Fatalf("GET /admin/reports = %d, want 200", recR.Code)
+	}
+	if !strings.Contains(recR.Body.String(), `href="/work/clean-journey-1"`) {
+		t.Errorf("reports page must link /work/clean-journey-1 in ckb")
+	}
+	if strings.Contains(recR.Body.String(), "/ckb/work/") {
+		t.Error("reports page emits /ckb/work/ links which 404")
+	}
+
+	// English keeps its prefix.
+	recEn := adminGet(t, f, "/en/admin", admin)
+	if !strings.Contains(recEn.Body.String(), `href="/en/work/approved-work"`) {
+		t.Errorf("dashboard must keep the locale prefix in en")
+	}
+}
+
+func TestQueueShowsWarnFlash(t *testing.T) {
+	f := newAdminFixtures(t)
+	admin := f.loginAs(t, "admin")
+
+	rec := adminGet(t, f, "/admin/queue?warn=1", admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /admin/queue?warn=1 = %d, want 200", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "alert-warning") {
+		t.Error("queue page drops the warn flash — poster failures would be invisible")
+	}
+
+	recOK := adminGet(t, f, "/admin/queue?msg=ok", admin)
+	if !strings.Contains(recOK.Body.String(), "alert-success") {
+		t.Error("queue page drops the ok flash")
 	}
 }

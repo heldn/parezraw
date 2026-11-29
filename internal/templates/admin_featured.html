@@ -1,8 +1,5 @@
-{{define "content"}}
-<div class="admin-shell">
-  {{template "admin_side_nav" .}}
-  <div class="admin-main">
-    <h1 class="section-title">{{.T "admin.section.featured"}}</h1>
+{{define "admin_content"}}
+<h1 class="section-title">{{.T "admin.section.featured"}}</h1>
     {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
     {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 
@@ -36,11 +33,17 @@
     {{range .Featured}}
     <section class="panel admin-item">
       <header class="admin-item-head">
-        <h2 class="panel-title">{{.TitleCKB}}{{if .TitleEN}} ({{.TitleEN}}){{end}}</h2>
-        <span class="badge {{levelClass .MaxLevel}}">#{{.ID}} • {{$.T "admin.field.max_level"}} {{.MaxLevel}}</span>
+        <h2 class="panel-title"><a class="admin-work-link" href="{{$.LocalePrefix}}/work/{{.Slug}}">{{if .TitleCKB}}{{.TitleCKB}}{{if .TitleEN}} ({{.TitleEN}}){{end}}{{else}}{{.TitleEN}}{{end}}</a></h2>
+        <span class="badge {{levelClass .MaxLevel}}">#{{.ID}} • {{$.T "admin.featured_order"}}: {{.FeaturedOrder}} • {{$.T "admin.field.max_level"}} {{.MaxLevel}}</span>
       </header>
+      <form class="admin-inline-form" method="post" action="{{$.BasePath}}/admin/featured" style="margin-top: 0.6rem;">
+        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+        <input type="hidden" name="work_id" value="{{.ID}}">
+        <input type="hidden" name="is_featured" value="0">
+        <input type="hidden" name="featured_order" value="{{.FeaturedOrder}}">
+        <input type="hidden" name="kurdolphin_url" value="{{.KurdolphinURL}}">
+        <button type="submit" class="btn btn-secondary btn-sm">{{$.T "admin.unfeature"}}</button>
+      </form>
     </section>
     {{end}}
-  </div>
-</div>
 {{end}}

@@ -15,14 +15,20 @@
         autocomplete="off"
         data-live-search
       >
-      <select class="field-select" name="type" aria-label="{{.T "search.filter_type"}}">
+      <select class="field-select" name="type" aria-label="{{.T "search.filter_type"}}" data-auto-submit>
         <option value="">{{.T "home.all_types"}}</option>
         {{range .MediaTypes}}
           <option value="{{.Value}}" {{if eq $.MediaType .Value}}selected{{end}}>{{.Label}}</option>
         {{end}}
       </select>
+      <select class="field-select" name="exception" aria-label="{{.T "search.filter_exception"}}" data-auto-submit>
+        <option value="">{{.T "search.all_exceptions"}}</option>
+        {{range .Exceptions}}
+          <option value="{{.Key}}" {{if eq $.Exception .Key}}selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
       <label class="toggle-label">
-        <input type="checkbox" name="strict" value="1" {{if .StrictClean}}checked{{end}}>
+        <input type="checkbox" name="strict" value="1" {{if .StrictClean}}checked{{end}} data-auto-submit>
         <span>{{.T "home.strict_clean"}}</span>
       </label>
       <button type="submit" class="btn btn-primary">{{.T "search.submit"}}</button>
@@ -57,11 +63,11 @@
 {{if or .HasPrev .HasNext}}
   <nav class="pagination" aria-label="Pagination">
     {{if .HasPrev}}
-      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .StrictClean}}&strict=1{{end}}&page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
+      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .Exception}}&exception={{.Exception}}{{end}}{{if .StrictClean}}&strict=1{{end}}&page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
     {{end}}
     <span>{{.T "pagination.page"}} {{.Page}}</span>
     {{if .HasNext}}
-      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .StrictClean}}&strict=1{{end}}&page={{.NextPage}}">{{.T "pagination.next"}}</a>
+      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .Exception}}&exception={{.Exception}}{{end}}{{if .StrictClean}}&strict=1{{end}}&page={{.NextPage}}">{{.T "pagination.next"}}</a>
     {{end}}
   </nav>
 {{end}}

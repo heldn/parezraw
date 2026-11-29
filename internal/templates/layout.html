@@ -7,7 +7,9 @@
   <meta name="description" content="{{if .Description}}{{.Description}}{{else}}{{.T "site.description"}}{{end}}">
   {{if .CSRFToken}}<meta name="csrf-token" content="{{.CSRFToken}}">{{end}}
   <meta name="base-path" content="{{.BasePath}}">
-  <meta name="theme-color" content="#081713">
+  <meta name="theme-color" content="#f8fafc">
+  <link rel="icon" type="image/png" href="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}">
+  <link rel="apple-touch-icon" href="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}">
   <link rel="preload" href="{{.BasePath}}/static/css/fonts/vazirmatn-variable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{.BasePath}}/static/css/app.css?v={{.AssetVersion}}">
   {{if .PageCSS}}<link rel="stylesheet" href="{{.BasePath}}{{.PageCSS}}">{{end}}
@@ -16,7 +18,7 @@
   <header class="site-header">
     <div class="container nav-bar">
       <a class="brand" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}">
-        <span class="brand-mark" aria-hidden="true">پ</span>
+        <img class="brand-logo" src="{{.BasePath}}/static/img/logo.png?v={{.AssetVersion}}" alt="" width="34" height="34">
         <span>{{.T "site.name"}}</span>
       </a>
 
@@ -30,7 +32,7 @@
         <a class="nav-link {{if eq .ActiveNav "about"}}active{{end}}" href="{{.LocalePrefix}}/about"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><span>{{.T "nav.about"}}</span></a>
         <a class="nav-link nav-link-cta {{if eq .ActiveNav "submit"}}active{{end}}" href="{{.LocalePrefix}}/submit"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>{{.T "nav.submit"}}</span></a>
         {{if and .User (eq .User.Role "admin")}}
-          <a class="nav-link {{if eq .ActiveNav "admin"}}active{{end}}" href="{{.BasePath}}/admin"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>{{.T "nav.admin"}}</span></a>
+          <a class="nav-link {{if eq .ActiveNav "admin"}}active{{end}}" href="{{.LocalePrefix}}/admin"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>{{.T "nav.admin"}}</span></a>
         {{end}}
       </nav>
 
@@ -45,7 +47,7 @@
         </div>
 
         {{if .User}}
-          <a class="user-pill" href="{{.BasePath}}/account" title="{{.T "nav.account"}}">{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</a>
+          <a class="user-pill" href="{{.LocalePrefix}}/account" title="{{.T "nav.account"}}">{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</a>
           <form class="inline-form" method="post" action="{{.LocalePrefix}}/logout">
             <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
             <button type="submit" class="btn btn-secondary btn-sm">{{.T "nav.logout"}}</button>

@@ -111,6 +111,17 @@ type HelperSummary struct {
 	Works         []catalog.Work
 }
 
+// Activity is one moderation decision shown in the admin dashboard's recent-activity feed.
+type Activity struct {
+	ID         int64
+	Kind       string // "submission" | "report"
+	Action     string // "approved" | "rejected" | "resolved" | "dismissed"
+	WorkSlug   string
+	WorkTitle  string
+	AdminName  string
+	ReviewedAt time.Time
+}
+
 type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
@@ -496,6 +507,91 @@ func (r *Repo) CountPendingReports(ctx context.Context) (int, error) {
 	var n int
 	if err := r.db.QueryRow(ctx, `SELECT COUNT(*) FROM reports WHERE status = 'pending'`).Scan(&n); err != nil {
 		return 0, fmt.Errorf("counting pending reports: %w", err)
+	}
+	return n, nil
+}
+
+// ListRecentActivity returns the most recent moderation decisions (approved or
+// rejected submissions, resolved or dismissed reports) ordered newest first.
+func (r *Repo) ListRecentActivity(ctx context.Context, limit int) ([]Activity, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+	limit = clampLimit(limit)
+
+	rows, err := r.db.Query(ctx, `
+		SELECT s.id, 'submission', s.status,
+		       COALESCE(w.slug, ''),
+		       COALESCE(NULLIF(w.title_ckb, ''), NULLIF(w.title_en, ''),
+		                NULLIF(s.payload->>'title_en', ''), NULLIF(s.payload->>'title_ckb', ''), '?'),
+		       COALESCE(NULLIF(u.display_name, ''), u.username, ''),
+		       s.reviewed_at
+		FROM submissions s
+		LEFT JOIN works w ON w.id = s.target_work_id
+		LEFT JOIN users u ON u.id = s.reviewed_by
+		WHERE s.status IN ('approved', 'rejected') AND s.reviewed_at IS NOT NULL
+		UNION ALL
+		SELECT r.id, 'report', r.status,
+		       COALESCE(w.slug, ''),
+		       COALESCE(NULLIF(w.title_ckb, ''), NULLIF(w.title_en, ''), '?'),
+		       COALESCE(NULLIF(u.display_name, ''), u.username, ''),
+		       r.reviewed_at
+		FROM reports r
+		JOIN works w ON w.id = r.work_id
+		LEFT JOIN users u ON u.id = r.reviewed_by
+		WHERE r.status IN ('resolved', 'dismissed') AND r.reviewed_at IS NOT NULL
+		ORDER BY reviewed_at DESC
+		LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("listing recent activity: %w", err)
+	}
+	defer rows.Close()
+
+	out := make([]Activity, 0)
+	for rows.Next() {
+		var a Activity
+		if err := rows.Scan(&a.ID, &a.Kind, &a.Action, &a.WorkSlug, &a.WorkTitle, &a.AdminName, &a.ReviewedAt); err != nil {
+			return nil, fmt.Errorf("scanning activity row: %w", err)
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating recent activity: %w", err)
+	}
+	return out, nil
+}
+
+// CountApprovedRecent counts submissions approved within the last days window.
+func (r *Repo) CountApprovedRecent(ctx context.Context, days int) (int, error) {
+	if err := r.ensureDB(); err != nil {
+		return 0, err
+	}
+	if days <= 0 {
+		days = 7
+	}
+	var n int
+	if err := r.db.QueryRow(ctx, `
+		SELECT COUNT(*) FROM submissions
+		WHERE status = 'approved' AND reviewed_at > NOW() - ($1 * INTERVAL '1 day')
+	`, days).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting recent approvals: %w", err)
+	}
+	return n, nil
+}
+
+// CountPendingSubmissionsBefore counts pending submissions that were created
+// strictly before (createdAt, id) in queue order — used for "n of m remaining".
+func (r *Repo) CountPendingSubmissionsBefore(ctx context.Context, createdAt time.Time, id int64) (int, error) {
+	if err := r.ensureDB(); err != nil {
+		return 0, err
+	}
+	var n int
+	if err := r.db.QueryRow(ctx, `
+		SELECT COUNT(*) FROM submissions
+		WHERE status = 'pending' AND (created_at, id) < ($1, $2)
+	`, createdAt, id).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting pending submissions before %v/%d: %w", createdAt, id, err)
 	}
 	return n, nil
 }

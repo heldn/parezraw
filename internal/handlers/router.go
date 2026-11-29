@@ -104,6 +104,8 @@ func NewRouter(deps Deps) http.Handler {
 		app.Group(func(admin chi.Router) {
 			admin.Use(srv.requireAdminPage)
 			admin.Get("/admin", srv.handleAdmin)
+			admin.Get("/admin/queue", srv.handleAdminQueue)
+			admin.Get("/admin/queue/next", srv.handleAdminQueueNext)
 			admin.Get("/admin/submissions", srv.handleAdminSubmissions)
 			admin.Get("/admin/{section}", srv.handleAdminSectionGet)
 			admin.Get("/admin/submissions/{id}", srv.handleAdminSubmissionReview)

@@ -327,12 +327,17 @@
   // Optional auto-translate draft button
   var translateBtn = document.querySelector("[data-translate-btn]");
   if (translateBtn) {
+    var translateErr = document.querySelector("[data-translate-error]");
     translateBtn.addEventListener("click", function () {
       var src = document.querySelector("[name='synopsis_en']");
       var dst = document.querySelector("[name='synopsis_ckb']");
       var csrf = document.querySelector("meta[name='csrf-token']");
       if (!src || !dst || !src.value.trim()) return;
 
+      if (translateErr) {
+        translateErr.textContent = "";
+        translateErr.hidden = true;
+      }
       translateBtn.disabled = true;
       fetch(BASE + "/api/translate-draft", {
         method: "POST",
@@ -349,9 +354,16 @@
         .then(function (data) {
           if (data && data.translated_text) {
             dst.value = data.translated_text;
+          } else {
+            throw new Error("empty translation");
           }
         })
-        .catch(function () {})
+        .catch(function () {
+          if (translateErr) {
+            translateErr.textContent = translateErr.dataset.errorText || "Translation failed";
+            translateErr.hidden = false;
+          }
+        })
         .finally(function () {
           translateBtn.disabled = false;
         });
@@ -522,9 +534,23 @@
       placeStepper();
 
       stepper.hidden = false;
-      var start = 0;
+      var start = submitForm.hasAttribute("data-is-edit") ? 1 : 0;
       if (submitForm.hasAttribute("data-has-error")) { start = hasTitle() ? 2 : 1; }
-      goToStep(start, start === 0);
+      goToStep(start, true);
+    }
+
+    var setAllZeroBtn = submitForm.querySelector("[data-set-all-zero]");
+    if (setAllZeroBtn) {
+      setAllZeroBtn.addEventListener("click", function () {
+        submitForm.querySelectorAll(".level-pills").forEach(function (group) {
+          var radios = group.querySelectorAll("input[type='radio']");
+          var hasChecked = Array.prototype.some.call(radios, function (r) { return r.checked; });
+          if (!hasChecked) {
+            var zero = group.querySelector("input[type='radio'][value='0']");
+            if (zero && !zero.disabled) { zero.checked = true; }
+          }
+        });
+      });
     }
 
     submitForm.addEventListener("submit", function (e) {
@@ -545,4 +571,17 @@
       }
     });
   }
+
+  // Confirmation guard for destructive submit buttons (opt-in per button).
+  document.querySelectorAll("form").forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      var btn = e.submitter;
+      if (btn && btn.hasAttribute("data-confirm")) {
+        var msg = btn.getAttribute("data-confirm-msg") || "Are you sure?";
+        if (!window.confirm(msg)) {
+          e.preventDefault();
+        }
+      }
+    });
+  });
 })();

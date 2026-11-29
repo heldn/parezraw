@@ -153,7 +153,7 @@
           {{range .Work.Helpers}}
             <a class="user-pill" href="{{$.LocalePrefix}}/helpers/{{.Username}}">
               <span>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</span>
-              <span class="work-card-sub">({{.ContributionType}})</span>
+              <span class="work-card-sub">({{$.T (printf "work.contribution.%s" .ContributionType)}})</span>
             </a>
           {{end}}
         </div>

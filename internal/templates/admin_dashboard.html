@@ -1,38 +1,64 @@
-{{define "content"}}
-<div class="admin-shell">
-  {{template "admin_side_nav" .}}
-  <div class="admin-main">
-    <h1 class="section-title">{{.T "admin.dashboard.title"}}</h1>
+{{define "admin_content"}}
 
-    <div class="admin-stat-grid">
-      <a class="admin-stat" href="{{.BasePath}}/admin/submissions">
-        <span class="admin-stat-num">{{.Counts.PendingSubmissions}}</span>
-        <span class="admin-stat-label">{{.T "admin.dashboard.pending_submissions"}}</span>
-      </a>
-      <a class="admin-stat" href="{{.BasePath}}/admin/reports">
-        <span class="admin-stat-num">{{.Counts.PendingReports}}</span>
-        <span class="admin-stat-label">{{.T "admin.dashboard.pending_reports"}}</span>
-      </a>
-      <a class="admin-stat" href="{{.BasePath}}/admin/featured">
-        <span class="admin-stat-num">{{.Counts.Featured}}</span>
-        <span class="admin-stat-label">{{.T "admin.dashboard.featured_works"}}</span>
-      </a>
-    </div>
+{{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+{{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 
-    <div class="admin-section-grid">
-      {{range .Nav}}
-        {{if ne .Key "dashboard"}}
-          <a class="admin-sec-card" href="{{$.BasePath}}{{.Href}}">
-            <span class="admin-sec-icon">{{.Icon}}</span>
-            <span class="admin-sec-text">
-              <span class="admin-nav-label">{{$.T .LabelKey}}</span>
-              {{if .DescKey}}<span class="admin-nav-desc">{{$.T .DescKey}}</span>{{end}}
-            </span>
-            <span class="admin-sec-arrow">←</span>
-          </a>
-        {{end}}
-      {{end}}
-    </div>
+<div class="adm-cards">
+  <div class="adm-card">
+    <span class="adm-card-num">{{.Counts.PendingSubmissions}}</span>
+    <span class="adm-card-label">{{.T "admin.dashboard.pending_submissions"}}</span>
+    {{if gt .Counts.PendingSubmissions 0}}
+      <a class="btn btn-primary btn-sm adm-card-action" href="{{.BasePath}}/admin/queue/next">{{.T "admin.dashboard.review_oldest"}}</a>
+    {{end}}
+  </div>
+  <div class="adm-card">
+    <span class="adm-card-num">{{.Counts.PendingReports}}</span>
+    <span class="adm-card-label">{{.T "admin.dashboard.pending_reports"}}</span>
+    {{if gt .Counts.PendingReports 0}}
+      <a class="btn btn-secondary btn-sm adm-card-action" href="{{.BasePath}}/admin/reports">{{.T "admin.dashboard.review_reports"}}</a>
+    {{end}}
+  </div>
+  <div class="adm-card">
+    <span class="adm-card-num" data-approved-recent>{{.ApprovedRecent}}</span>
+    <span class="adm-card-label">{{.T "admin.dashboard.approved_recent"}}</span>
   </div>
 </div>
+
+{{if and (eq .Counts.PendingSubmissions 0) (eq .Counts.PendingReports 0)}}
+  <div class="adm-empty">{{.T "admin.dashboard.queue_clear"}}</div>
+{{end}}
+
+<section aria-labelledby="activity-heading">
+  <h2 id="activity-heading" class="section-title">{{.T "admin.dashboard.activity"}}</h2>
+  {{if .Activity}}
+    <ul class="adm-timeline">
+      {{range .Activity}}
+        <li data-activity>
+          <span class="adm-act-badge adm-act-{{.Action}}">{{$.T (printf "admin.activity.%s" .Action)}}</span>
+          {{if .WorkSlug}}<a href="{{$.LocalePrefix}}/work/{{.WorkSlug}}">{{.WorkTitle}}</a>{{else}}<span>{{.WorkTitle}}</span>{{end}}
+          {{if .AdminName}}<span class="text-muted">{{.AdminName}}</span>{{end}}
+          <time>{{.ReviewedAt.Format "2006-01-02 15:04"}}</time>
+        </li>
+      {{end}}
+    </ul>
+  {{else}}
+    <div class="adm-empty">{{.T "admin.activity.empty"}}</div>
+  {{end}}
+</section>
+
+<div class="admin-section-grid">
+  {{range .Nav}}
+    {{if ne .Key "dashboard"}}
+      <a class="admin-sec-card" href="{{$.BasePath}}{{.Href}}">
+        <span class="admin-sec-icon">{{.Icon}}</span>
+        <span class="admin-sec-text">
+          <span class="admin-nav-label">{{$.T .LabelKey}}</span>
+          {{if .DescKey}}<span class="admin-nav-desc">{{$.T .DescKey}}</span>{{end}}
+        </span>
+        <span class="admin-sec-arrow">{{if eq $.Dir "rtl"}}←{{else}}→{{end}}</span>
+      </a>
+    {{end}}
+  {{end}}
+</div>
+
 {{end}}

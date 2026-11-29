@@ -69,7 +69,7 @@
       <button type="button" class="btn btn-secondary btn-sm" data-filter-close aria-label="{{.T "home.close"}}">✕</button>
     </div>
     <div class="filter-group">
-      <a class="chip {{if eq .MediaType ""}}active{{end}}" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}?strict={{if .StrictClean}}1{{end}}&exception={{.Exception}}">{{.T "home.all_types"}}</a>
+      <a class="chip {{if eq .MediaType ""}}active{{end}}" href="{{$home}}{{if or .StrictClean .Exception}}?{{if .StrictClean}}strict=1{{if .Exception}}&{{end}}{{end}}{{if .Exception}}exception={{.Exception}}{{end}}{{end}}">{{.T "home.all_types"}}</a>
       {{range .MediaTypes}}
         <a class="chip {{if eq $.MediaType .Value}}active{{end}}" href="{{if $.LocalePrefix}}{{$.LocalePrefix}}{{else}}/{{end}}?type={{.Value}}{{if $.StrictClean}}&strict=1{{end}}{{if $.Exception}}&exception={{$.Exception}}{{end}}">{{.Label}}</a>
       {{end}}

@@ -1,0 +1,64 @@
+{{define "admin_content"}}
+
+{{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+{{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+
+<div class="adm-tabs" role="tablist">
+  <a class="adm-tab {{if ne .Tab "reports"}}active{{end}}" href="{{.BasePath}}/admin/queue" role="tab" aria-selected="{{if ne .Tab "reports"}}true{{else}}false{{end}}">
+    {{.T "admin.queue.tab_submissions"}}
+    {{if gt .Counts.PendingSubmissions 0}}<span class="adm-badge">{{.Counts.PendingSubmissions}}</span>{{end}}
+  </a>
+  <a class="adm-tab {{if eq .Tab "reports"}}active{{end}}" href="{{.BasePath}}/admin/queue?tab=reports" role="tab" aria-selected="{{if eq .Tab "reports"}}true{{else}}false{{end}}">
+    {{.T "admin.queue.tab_reports"}}
+    {{if gt .Counts.PendingReports 0}}<span class="adm-badge">{{.Counts.PendingReports}}</span>{{end}}
+  </a>
+</div>
+
+{{if eq .Tab "reports"}}
+  {{if .Reports}}
+    <div class="adm-list">
+      {{range .Reports}}
+        <div class="adm-row">
+          <div class="adm-row-main">
+            <span class="adm-row-title">{{.WorkTitle}}</span>
+            <span class="adm-row-sub">{{.Reason}}</span>
+          </div>
+          <div class="adm-row-side">
+            {{if .ReporterName}}<span class="adm-row-meta">{{.ReporterName}}</span>{{end}}
+            <span class="adm-row-meta">{{.CreatedAt.Format "2006-01-02"}}</span>
+          </div>
+        </div>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="adm-empty">{{.T "admin.queue.empty_reports"}}</div>
+  {{end}}
+{{else}}
+  {{if .Queue}}
+    <div class="adm-list">
+      {{range .Queue}}
+        <a class="adm-row adm-row-link" href="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}">
+          <span class="adm-thumb" aria-hidden="true">▤</span>
+          <span class="adm-row-main">
+            <span class="adm-row-title">{{.RowTitle}}</span>
+            <span class="adm-row-sub">
+              {{$.T (printf "media.%s" .Submission.Payload.MediaType)}}
+              {{if .Submission.Payload.ReleaseYear}} · {{.Submission.Payload.ReleaseYear}}{{end}}
+              {{if .Submission.SubmitterName}} · {{.Submission.SubmitterName}}{{end}}
+              {{if .Submission.CreatedAt}} · {{.Submission.CreatedAt.Format "2006-01-02"}}{{end}}
+            </span>
+          </span>
+          <span class="adm-row-side">
+            <span class="badge {{levelClass .MaxLevel}}">L{{.MaxLevel}}</span>
+            {{if .HasTarget}}<span class="adm-tag">{{$.T "admin.queue.is_edit"}}</span>{{end}}
+            <span class="adm-row-arrow">{{if eq $.Dir "rtl"}}←{{else}}→{{end}}</span>
+          </span>
+        </a>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="adm-empty">{{.T "admin.dashboard.queue_clear"}}</div>
+  {{end}}
+{{end}}
+
+{{end}}

@@ -57,6 +57,9 @@ type ModerationService interface {
 	ListPendingReports(ctx context.Context, limit int) ([]moderation.Report, error)
 	CountPendingReports(ctx context.Context) (int, error)
 	ResolveReport(ctx context.Context, reportID, adminUserID int64, status string) error
+	ListRecentActivity(ctx context.Context, limit int) ([]moderation.Activity, error)
+	CountApprovedRecent(ctx context.Context, days int) (int, error)
+	CountPendingSubmissionsBefore(ctx context.Context, createdAt time.Time, id int64) (int, error)
 	ListLeaderboard(ctx context.Context, limit int) ([]moderation.HelperSummary, error)
 	GetHelperProfile(ctx context.Context, username string) (*moderation.HelperSummary, error)
 }

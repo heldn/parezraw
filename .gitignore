@@ -19,3 +19,6 @@ docs/superpowers/
 # OS / editor noise
 .DS_Store
 Thumbs.db
+# Editor backup artifacts
+*.exe~
+*.bak
