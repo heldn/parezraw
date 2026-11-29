@@ -125,6 +125,20 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	// One-time background pass: shrink posters cached before the 400px/q78 change.
+	if ps, ok := deps.Posters.(*media.PosterStore); ok {
+		go func() {
+			n, saved, err := ps.ShrinkExisting(ctx)
+			if err != nil {
+				log.Printf("poster shrink: %v (changed %d)", err, n)
+				return
+			}
+			if n > 0 {
+				log.Printf("poster shrink: re-encoded %d posters, saved %d KB", n, saved/1024)
+			}
+		}()
+	}
+
 	go func() {
 		log.Printf("parezraw listening on :%s (env=%s)", cfg.Port, cfg.Env)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

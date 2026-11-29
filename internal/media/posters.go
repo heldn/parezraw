@@ -17,10 +17,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
 
@@ -28,7 +31,13 @@ const (
 	maxPosterBytes     = 5 << 20 // 5 MB
 	maxPosterDimension = 8192
 	maxPosterPixels    = 25_000_000
-	posterJPEGQuality  = 95
+	// Cards and the detail poster render at ~195-280 CSS px wide; 400 px stays sharp
+	// on phones, and quality 78 roughly halves the file vs. the old 460px/q95 output.
+	posterJPEGQuality = 78
+	maxPosterWidth    = 400
+	// shrinkMarker records that existing posters were re-encoded at the
+	// current size/quality, so the startup pass runs once per version.
+	shrinkMarker       = ".shrunk-w400-q78"
 	maxPosterRedirects = 5
 )
 
@@ -145,8 +154,8 @@ func (p *PosterStore) SaveFromURL(ctx context.Context, workID int64, rawURL stri
 	return p.SaveFromUpload(workID, resp.Body)
 }
 
-// SaveFromUpload reads up to 5 MB from r, decodes JPEG/PNG/WebP, and atomically writes
-// a re-encoded JPEG (quality 88) to {dataDir}/posters/{workID}.jpg, returning "/posters/{workID}.jpg".
+// SaveFromUpload reads up to 5 MB from r, decodes JPEG/PNG/WebP, scales it to at most
+// maxPosterWidth px wide, and atomically writes a re-encoded JPEG to {dataDir}/posters/{workID}.jpg, returning "/posters/{workID}.jpg".
 func (p *PosterStore) SaveFromUpload(workID int64, r io.Reader) (string, error) {
 	if p == nil || strings.TrimSpace(p.dataDir) == "" {
 		return "", errors.New("poster store dataDir is required")
@@ -197,7 +206,22 @@ func decodeSupportedImage(raw []byte) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidImage, err)
 	}
-	return flattenAlpha(img), nil
+	return fitWidth(flattenAlpha(img), maxPosterWidth), nil
+}
+
+// fitWidth scales img down (never up) to at most maxW pixels wide, keeping its aspect ratio.
+func fitWidth(img image.Image, maxW int) image.Image {
+	b := img.Bounds()
+	if b.Dx() <= maxW {
+		return img
+	}
+	h := int(int64(b.Dy()) * int64(maxW) / int64(b.Dx()))
+	if h < 1 {
+		h = 1
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, maxW, h))
+	xdraw.CatmullRom.Scale(dst, dst.Bounds(), img, b, xdraw.Src, nil)
+	return dst
 }
 
 func flattenAlpha(img image.Image) image.Image {
@@ -440,4 +464,85 @@ func isBlockedAddr(addr netip.Addr) bool {
 		}
 	}
 	return false
+}
+
+var posterFileName = regexp.MustCompile(`^([0-9]+)\.jpg$`)
+
+// ShrinkExisting re-encodes cached posters that are wider than maxPosterWidth or
+// were saved at a higher quality, once per size/quality version (a marker file
+// in the posters dir records completion). It returns how many files changed and
+// the bytes saved. Files that fail to decode are left untouched.
+func (p *PosterStore) ShrinkExisting(ctx context.Context) (changed int, saved int64, err error) {
+	if p == nil || strings.TrimSpace(p.dataDir) == "" {
+		return 0, 0, nil
+	}
+	dir := filepath.Join(p.dataDir, "posters")
+	marker := filepath.Join(dir, shrinkMarker)
+	if _, err := os.Stat(marker); err == nil {
+		return 0, 0, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, 0, nil
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	for _, e := range entries {
+		if ctx.Err() != nil {
+			return changed, saved, ctx.Err()
+		}
+		m := posterFileName.FindStringSubmatch(e.Name())
+		if e.IsDir() || m == nil {
+			continue
+		}
+		workID, perr := strconv.ParseInt(m[1], 10, 64)
+		if perr != nil || workID <= 0 {
+			continue
+		}
+		path := filepath.Join(dir, e.Name())
+		info, ierr := e.Info()
+		if ierr != nil {
+			continue
+		}
+		raw, rerr := os.ReadFile(path)
+		if rerr != nil || len(raw) > maxPosterBytes {
+			continue
+		}
+		img, derr := decodeSupportedImage(raw) // also scales to maxPosterWidth
+		if derr != nil {
+			continue
+		}
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: posterJPEGQuality}); err != nil {
+			continue
+		}
+		// Keep the original when re-encoding would not make it smaller.
+		if int64(buf.Len()) >= info.Size() {
+			continue
+		}
+		// Back up the original first (never overwriting an earlier backup) so
+		// the shrink can be undone by copying posters/.originals/* back.
+		backupDir := filepath.Join(dir, ".originals")
+		if err := os.MkdirAll(backupDir, 0o755); err != nil {
+			return changed, saved, fmt.Errorf("creating poster backup dir: %w", err)
+		}
+		backup := filepath.Join(backupDir, e.Name())
+		if _, serr := os.Stat(backup); errors.Is(serr, os.ErrNotExist) {
+			if err := os.WriteFile(backup, raw, 0o644); err != nil {
+				return changed, saved, fmt.Errorf("backing up %s: %w", e.Name(), err)
+			}
+		}
+		if _, werr := p.writeJPEGAtomically(workID, img); werr != nil {
+			continue
+		}
+		if st, serr := os.Stat(path); serr == nil {
+			saved += info.Size() - st.Size()
+		}
+		changed++
+	}
+	if err := os.WriteFile(marker, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+		return changed, saved, err
+	}
+	return changed, saved, nil
 }
