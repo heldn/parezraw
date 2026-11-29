@@ -279,6 +279,32 @@
         preview.hidden = false;
       }
       document.dispatchEvent(new CustomEvent("parezraw:lookup-applied", { detail: { source: item.external_source || "" } }));
+      fillKurdishTitles(item);
+    }
+
+    // Pre-fill empty Sorani/Kurmanji titles from Wikidata (via our server).
+    // Never overwrites what the helper already typed.
+    function fillKurdishTitles(item) {
+      if (!item.external_source || !item.external_id) return;
+      var params = new URLSearchParams({
+        type: item.media_type || "",
+        source: item.external_source,
+        id: String(item.external_id),
+        title: item.title_en || item.title_romaji || ""
+      });
+      fetch(BASE + "/api/kurdish-titles?" + params.toString(), { credentials: "same-origin", headers: { "Accept": "application/json" } })
+        .then(function (resp) { return resp.ok ? resp.json() : {}; })
+        .then(function (data) {
+          [["ckb", "title_ckb"], ["kmr", "title_kmr"]].forEach(function (pair) {
+            var v = data && data[pair[0]];
+            var input = document.querySelector("[name='" + pair[1] + "']");
+            if (v && input && !input.value.trim()) {
+              input.value = v;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+          });
+        })
+        .catch(function () { /* optional helper; ignore failures */ });
     }
 
     function runLookup() {

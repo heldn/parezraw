@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "Check carefully",
   "admin.ai.risk_high": "High risk",
   "admin.ai.cached": "saved result",
-  "submit.translate_login": "Sign in to use auto-translate"
+  "submit.translate_login": "Sign in to use auto-translate",
+  "admin.setting.dtdd_api_key": "DoesTheDogDie API key (content warnings, non-commercial)",
+  "admin.signals.title": "Content signals from other sites",
+  "admin.signals.hint": "Community tags and official ratings for this work. Use them as evidence when setting flag levels.",
+  "admin.signals.loading": "Collecting signals…",
+  "admin.signals.none": "No signals found for this work.",
+  "admin.signals.error": "Could not load signals. Try again later.",
+  "admin.signals.adult": "Marked as adult (18+) content on AniList.",
+  "admin.signals.tags": "AniList community tags (relevance %)",
+  "admin.signals.age_rating": "Age rating (Kitsu)",
+  "admin.signals.certifications": "Official age ratings by country",
+  "admin.signals.keywords": "TMDB keywords",
+  "admin.signals.warnings": "Community content warnings",
+  "admin.signals.kurdish_titles": "Kurdish titles (Wikidata)",
+  "admin.signals.spoiler": "spoiler",
+  "admin.signals.sources": "Sources"
 }

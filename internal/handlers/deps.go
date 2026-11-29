@@ -13,6 +13,7 @@ import (
 	"parezraw/internal/metadata"
 	"parezraw/internal/moderation"
 	"parezraw/internal/settings"
+	"parezraw/internal/signals"
 )
 
 // AuthService abstracts user authentication and session lifecycle operations.
@@ -85,6 +86,12 @@ type AICache interface {
 	Put(ctx context.Context, key string, payload []byte, expiresAt time.Time) error
 }
 
+// SignalsService gathers third-party content signals and Kurdish titles for a work.
+type SignalsService interface {
+	Fetch(ctx context.Context, w signals.Work, refresh bool) (*signals.Signals, error)
+	KurdishTitlesFor(ctx context.Context, w signals.Work) (signals.KurdishTitles, error)
+}
+
 // PosterService abstracts SSRF-safe poster fetching and image transcoding.
 type PosterService interface {
 	SaveFromURL(ctx context.Context, workID int64, rawURL string) (string, error)
@@ -106,6 +113,7 @@ var (
 	_ RateLimiter       = (*auth.RateLimiter)(nil)
 	_ AIService         = (*ai.Client)(nil)
 	_ AICache           = (*ai.Cache)(nil)
+	_ SignalsService    = (*signals.Client)(nil)
 )
 
 // Deps holds runtime dependencies injected into HTTP handlers.
@@ -119,8 +127,10 @@ type Deps struct {
 	Metadata   MetadataService
 	Posters    PosterService
 	// AI is optional: nil (or unconfigured) disables translation via Gemini and the admin pre-review.
-	AI            AIService
-	AICache       AICache
+	AI      AIService
+	AICache AICache
+	// Signals is optional: nil disables the external-signals panel and Kurdish title lookup.
+	Signals       SignalsService
 	DataDir       string
 	AppSecret     []byte
 	CookieSecure  bool

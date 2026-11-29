@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "Bi baldarî kontrol bike",
   "admin.ai.risk_high": "Xetera bilind",
   "admin.ai.cached": "encama tomarkirî",
-  "submit.translate_login": "Ji bo wergera otomatîk têkeve"
+  "submit.translate_login": "Ji bo wergera otomatîk têkeve",
+  "admin.setting.dtdd_api_key": "Mifteya DoesTheDogDie API (hişyariyên naverokê, ne bazirganî)",
+  "admin.signals.title": "Nîşanên naverokê ji malperên din",
+  "admin.signals.hint": "Etîketên civakê û nirxandinên fermî yên vê berhemê. Wan wek delîl bikar bîne dema astên alayan diyar dikî.",
+  "admin.signals.loading": "Nîşan têne komkirin…",
+  "admin.signals.none": "Ji bo vê berhemê nîşan nehatin dîtin.",
+  "admin.signals.error": "Nîşan bar nebûn. Paşê dîsa biceribîne.",
+  "admin.signals.adult": "Li AniList wek naveroka mezinan (18+) hatiye nîşankirin.",
+  "admin.signals.tags": "Etîketên civaka AniList (girêdan %)",
+  "admin.signals.age_rating": "Nirxandina temenê (Kitsu)",
+  "admin.signals.certifications": "Nirxandinên temenê yên fermî li gorî welat",
+  "admin.signals.keywords": "Peyvên sereke yên TMDB",
+  "admin.signals.warnings": "Hişyariyên naverokê yên civakê",
+  "admin.signals.kurdish_titles": "Sernavên kurdî (Wikidata)",
+  "admin.signals.spoiler": "spoiler",
+  "admin.signals.sources": "Çavkanî"
 }

@@ -25,7 +25,7 @@ const (
 	aiReviewCacheTTL = 30 * 24 * time.Hour
 	aiReviewTimeout  = 50 * time.Second
 	// aiReviewCacheVersion bumps when the prompt/schema changes so old results are not reused.
-	aiReviewCacheVersion = "v1"
+	aiReviewCacheVersion = "v2" // v2: prompt includes external signals
 )
 
 type aiReviewResponse struct {
@@ -114,6 +114,9 @@ func (s *server) handleAdminAIReview(w http.ResponseWriter, r *http.Request) {
 	}
 
 	in.Poster = s.pendingPosterBytes(sub.Payload.PosterURL)
+	if sig := s.fetchSignals(r.Context(), sub.Payload, false); sig != nil {
+		in.Signals = sig
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), aiReviewTimeout)
 	defer cancel()

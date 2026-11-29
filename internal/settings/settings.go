@@ -31,6 +31,7 @@ var canonicalSpecs = []settingSpec{
 	{Key: "kurdolphin_banner_url", Label: "Kurdolphin Banner URL", IsSecret: false},
 	{Key: "gemini_api_key", Label: "Gemini API Key", IsSecret: true, EnvVar: "GEMINI_API_KEY"},
 	{Key: "gemini_model", Label: "Gemini Model", IsSecret: false, EnvVar: "GEMINI_MODEL"},
+	{Key: "dtdd_api_key", Label: "DoesTheDogDie API Key", IsSecret: true, EnvVar: "DTDD_API_KEY"},
 }
 
 // SettingView represents a configurable application setting prepared for Admin UI rendering.

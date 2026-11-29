@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "بە وردی بپشکنە",
   "admin.ai.risk_high": "مەترسی زۆر",
   "admin.ai.cached": "ئەنجامی پاشەکەوتکراو",
-  "submit.translate_login": "بۆ وەرگێڕانی خۆکار بچۆ ژوورەوە"
+  "submit.translate_login": "بۆ وەرگێڕانی خۆکار بچۆ ژوورەوە",
+  "admin.setting.dtdd_api_key": "کلیلی DoesTheDogDie API (ئاگادارکردنەوەی ناوەڕۆک، نابازرگانی)",
+  "admin.signals.title": "نیشانەکانی ناوەڕۆک لە ماڵپەڕەکانی تر",
+  "admin.signals.hint": "تاگی کۆمەڵگە و پۆلێنی فەرمی بۆ ئەم بەرهەمە. وەک بەڵگە بەکاریان بهێنە لە دیاریکردنی ئاستی نیشانەکان.",
+  "admin.signals.loading": "کۆکردنەوەی نیشانەکان…",
+  "admin.signals.none": "هیچ نیشانەیەک بۆ ئەم بەرهەمە نەدۆزرایەوە.",
+  "admin.signals.error": "نیشانەکان بار نەبوون. دواتر هەوڵ بدەرەوە.",
+  "admin.signals.adult": "لە AniList وەک ناوەڕۆکی گەورەساڵان (+١٨) نیشانە کراوە.",
+  "admin.signals.tags": "تاگەکانی کۆمەڵگەی AniList (ڕێژەی پەیوەندی ٪)",
+  "admin.signals.age_rating": "پۆلێنی تەمەن (Kitsu)",
+  "admin.signals.certifications": "پۆلێنی فەرمی تەمەن بەپێی وڵات",
+  "admin.signals.keywords": "وشە سەرەکییەکانی TMDB",
+  "admin.signals.warnings": "ئاگادارکردنەوەی ناوەڕۆک لە کۆمەڵگەوە",
+  "admin.signals.kurdish_titles": "ناونیشانی کوردی (Wikidata)",
+  "admin.signals.spoiler": "ڕووداوی ئاشکراکەر",
+  "admin.signals.sources": "سەرچاوەکان"
 }

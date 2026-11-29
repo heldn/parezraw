@@ -185,6 +185,7 @@ func TestStoreSaveBulkPreservesMaskedSecretOffline(t *testing.T) {
 		{"kurdolphin_banner_url", false},
 		{"gemini_api_key", true},
 		{"gemini_model", false},
+		{"dtdd_api_key", true},
 	}
 	for i, wk := range wantKeys {
 		if initialList[i].Key != wk.key || initialList[i].IsSecret != wk.isSecret || initialList[i].HasValue || initialList[i].Value != "" {

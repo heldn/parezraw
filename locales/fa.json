@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "با دقت بررسی کنید",
   "admin.ai.risk_high": "ریسک زیاد",
   "admin.ai.cached": "نتیجهٔ ذخیره‌شده",
-  "submit.translate_login": "برای ترجمهٔ خودکار وارد شوید"
+  "submit.translate_login": "برای ترجمهٔ خودکار وارد شوید",
+  "admin.setting.dtdd_api_key": "کلید DoesTheDogDie API (هشدارهای محتوا، غیرتجاری)",
+  "admin.signals.title": "نشانه‌های محتوا از سایت‌های دیگر",
+  "admin.signals.hint": "برچسب‌های کاربران و رده‌بندی‌های رسمی این اثر. هنگام تعیین سطح نشانه‌ها از آن‌ها به‌عنوان شاهد استفاده کنید.",
+  "admin.signals.loading": "در حال جمع‌آوری نشانه‌ها…",
+  "admin.signals.none": "نشانه‌ای برای این اثر یافت نشد.",
+  "admin.signals.error": "بارگیری نشانه‌ها ممکن نشد. بعداً دوباره امتحان کنید.",
+  "admin.signals.adult": "در AniList به‌عنوان محتوای بزرگسال (+۱۸) علامت خورده است.",
+  "admin.signals.tags": "برچسب‌های کاربران AniList (میزان ارتباط ٪)",
+  "admin.signals.age_rating": "رده‌بندی سنی (Kitsu)",
+  "admin.signals.certifications": "رده‌بندی‌های سنی رسمی بر اساس کشور",
+  "admin.signals.keywords": "کلیدواژه‌های TMDB",
+  "admin.signals.warnings": "هشدارهای محتوای کاربران",
+  "admin.signals.kurdish_titles": "عنوان‌های کردی (Wikidata)",
+  "admin.signals.spoiler": "لو دادن داستان",
+  "admin.signals.sources": "منابع"
 }

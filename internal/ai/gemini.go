@@ -170,6 +170,9 @@ type ReviewInput struct {
 	Poster []byte
 	// Language is the locale code the admin reads (messages are written in it).
 	Language string
+	// Signals is third-party evidence (AniList tags, age ratings, community
+	// content warnings) serialised as-is into the prompt; nil when unavailable.
+	Signals any
 }
 
 // Issue is one problem the model found.
@@ -213,7 +216,10 @@ func (c *Client) ReviewSubmission(ctx context.Context, in ReviewInput) (*Review,
 		"(2) synopses are real text in the stated language (Sorani must be Kurdish in Arabic script, not Arabic or Persian), not copied junk, and fit the work; " +
 		"(3) the release year and genres are plausible; (4) if a poster image is attached, whether it shows this work and whether it is inappropriate " +
 		"(nudity, sexualised imagery, gore); (5) for each flag listed, the level you believe fits this work from your own knowledge " +
-		"(0 none, 1 mild, 2 notable, 3 severe) with a one-sentence reason. If you do not know the work, say so and keep suggestions conservative. " +
+		"(0 none, 1 mild, 2 notable, 3 severe) with a one-sentence reason. " +
+		"When external_signals are present (AniList community tags with 0-100 relevance, Kitsu or national age ratings, TMDB keywords, " +
+		"DoesTheDogDie community content warnings with yes/no votes), treat them as your main evidence and cite them in reasons; " +
+		"they describe the work, so they also help spot a wrong title. If you do not know the work and there are no signals, say so and keep suggestions conservative. " +
 		"Never invent facts. Write every human-readable message in " + LanguageName(in.Language) + "."
 
 	prompt, err := buildReviewPrompt(in)
@@ -302,6 +308,9 @@ func buildReviewPrompt(in ReviewInput) (string, error) {
 		"release_year":   in.ReleaseYear,
 		"flags":          flags,
 		"poster_present": len(in.Poster) > 0,
+	}
+	if in.Signals != nil {
+		payload["external_signals"] = in.Signals
 	}
 	b, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {

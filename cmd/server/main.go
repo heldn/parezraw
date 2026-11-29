@@ -24,6 +24,7 @@ import (
 	"parezraw/internal/metadata"
 	"parezraw/internal/moderation"
 	"parezraw/internal/settings"
+	"parezraw/internal/signals"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -75,6 +76,7 @@ func newDeps(ctx context.Context, cfg config.Config) (handlers.Deps, *pgxpool.Po
 		Posters:       media.NewPosterStore(cfg.DataDir),
 		AI:            ai.NewClient(settingsStore),
 		AICache:       ai.NewCache(pool),
+		Signals:       signals.NewClient(settingsStore, ai.NewCache(pool)),
 		DataDir:       cfg.DataDir,
 		AppSecret:     cfg.AppSecret,
 		CookieSecure:  cfg.Env == "production",

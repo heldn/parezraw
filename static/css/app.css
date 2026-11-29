@@ -2628,3 +2628,12 @@ textarea {
 .ai-flag-diff { font-weight: 600; }
 .ai-flag-was, .ai-flag-reason, .ai-review-foot { color: var(--text-muted); font-weight: 400; }
 .ai-review-foot { margin-top: 0.6rem; font-size: 0.8rem; }
+
+/* ---- Admin: external content signals ---- */
+.signals-panel > summary { cursor: pointer; list-style-position: inside; }
+.signal-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.signal-chip { font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+.signal-adult { color: var(--lvl-3); background: var(--lvl-3-bg); }
+.signal-spoiler { opacity: 0.6; font-style: italic; }
+.signal-warning { padding: 0.2rem 0; overflow-wrap: anywhere; }
+.signal-attribution { margin-top: 0.4rem; font-size: 0.8rem; }

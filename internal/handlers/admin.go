@@ -20,6 +20,7 @@ import (
 	"parezraw/internal/i18n"
 	"parezraw/internal/moderation"
 	"parezraw/internal/settings"
+	"parezraw/internal/signals"
 	"parezraw/internal/templates"
 )
 
@@ -103,6 +104,8 @@ type adminPageView struct {
 	RemainingTotal int
 	// AIEnabled shows the Gemini pre-review panel on the review page.
 	AIEnabled bool
+	// SignalsEnabled shows the external content-signals panel (AniList/TMDB sources only).
+	SignalsEnabled bool
 }
 
 func (s *server) buildAdminNav(c adminCounts) []adminSection {
@@ -394,7 +397,8 @@ func (s *server) handleAdminSubmissionReview(w http.ResponseWriter, r *http.Requ
 	view.Queue = []adminQueueItem{item}
 	view.NotPending = sub.Status != "pending"
 	view.AIEnabled = s.aiEnabled(r.Context())
-	if view.AIEnabled {
+	view.SignalsEnabled = s.deps.Signals != nil && signals.Supported(workFromPayload(sub.Payload))
+	if view.AIEnabled || view.SignalsEnabled {
 		view.BaseData.PageJS = "/static/js/admin-ai.js?v=" + s.deps.AssetVersion
 	}
 	// "n of m remaining": position of this item in pending order.

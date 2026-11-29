@@ -83,6 +83,7 @@ func NewRouter(deps Deps) http.Handler {
 		app.Get("/submit", srv.handleSubmitGet)
 		app.Post("/submit", srv.handleSubmitPost)
 		app.Get("/api/lookup", srv.handleAPILookup)
+		app.Get("/api/kurdish-titles", srv.handleAPIKurdishTitles)
 		app.Post("/api/translate-draft", srv.handleAPITranslateDraft)
 
 		app.Get("/guide", srv.handleGuide)
@@ -113,6 +114,7 @@ func NewRouter(deps Deps) http.Handler {
 			admin.Post("/admin/submissions/{id}/approve", srv.handleAdminApprove)
 			admin.Post("/admin/submissions/{id}/reject", srv.handleAdminReject)
 			admin.Post("/admin/submissions/{id}/ai-review", srv.handleAdminAIReview)
+			admin.Post("/admin/submissions/{id}/signals", srv.handleAdminSignals)
 			admin.Post("/admin/reports/{id}/resolve", srv.handleAdminResolve)
 			admin.Post("/admin/featured", srv.handleAdminFeatured)
 			admin.Post("/admin/flags", srv.handleAdminFlags)

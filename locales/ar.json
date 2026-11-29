@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "افحص بعناية",
   "admin.ai.risk_high": "خطر مرتفع",
   "admin.ai.cached": "نتيجة محفوظة",
-  "submit.translate_login": "سجّل الدخول لاستخدام الترجمة التلقائية"
+  "submit.translate_login": "سجّل الدخول لاستخدام الترجمة التلقائية",
+  "admin.setting.dtdd_api_key": "مفتاح DoesTheDogDie API (تحذيرات المحتوى، غير تجاري)",
+  "admin.signals.title": "مؤشرات المحتوى من مواقع أخرى",
+  "admin.signals.hint": "وسوم المجتمع والتصنيفات الرسمية لهذا العمل. استخدمها دليلًا عند تحديد مستويات العلامات.",
+  "admin.signals.loading": "جارٍ جمع المؤشرات…",
+  "admin.signals.none": "لم يُعثر على مؤشرات لهذا العمل.",
+  "admin.signals.error": "تعذّر تحميل المؤشرات. حاول لاحقًا.",
+  "admin.signals.adult": "مصنّف محتوى للبالغين (+18) على AniList.",
+  "admin.signals.tags": "وسوم مجتمع AniList (نسبة الصلة ٪)",
+  "admin.signals.age_rating": "التصنيف العمري (Kitsu)",
+  "admin.signals.certifications": "التصنيفات العمرية الرسمية حسب البلد",
+  "admin.signals.keywords": "كلمات TMDB المفتاحية",
+  "admin.signals.warnings": "تحذيرات المحتوى من المجتمع",
+  "admin.signals.kurdish_titles": "العناوين الكردية (Wikidata)",
+  "admin.signals.spoiler": "حرق للأحداث",
+  "admin.signals.sources": "المصادر"
 }

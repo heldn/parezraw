@@ -54,6 +54,11 @@ func (c *memCache) Put(_ context.Context, k string, v []byte, _ time.Time) error
 // withAI rebuilds the fixture router with the given AI deps.
 func withAI(t *testing.T, f *adminFixtures, a handlers.AIService, cache handlers.AICache) {
 	t.Helper()
+	withAIAndSignals(t, f, a, cache, nil)
+}
+
+func withAIAndSignals(t *testing.T, f *adminFixtures, a handlers.AIService, cache handlers.AICache, sig handlers.SignalsService) {
+	t.Helper()
 	bundle, err := i18n.NewBundle()
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +66,7 @@ func withAI(t *testing.T, f *adminFixtures, a handlers.AIService, cache handlers
 	f.router = handlers.NewRouter(handlers.Deps{
 		Auth: f.auth, Settings: f.set, I18N: bundle, Catalog: f.cat, Moderation: f.mod,
 		Posters: f.posts, DataDir: f.dataDir, AppSecret: []byte("0123456789abcdef0123456789abcdef"),
-		AI: a, AICache: cache,
+		AI: a, AICache: cache, Signals: sig,
 	})
 }
 

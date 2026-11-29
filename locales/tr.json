@@ -356,5 +356,20 @@
   "admin.ai.risk_medium": "Dikkatle kontrol edin",
   "admin.ai.risk_high": "Yüksek risk",
   "admin.ai.cached": "kayıtlı sonuç",
-  "submit.translate_login": "Otomatik çeviri için giriş yapın"
+  "submit.translate_login": "Otomatik çeviri için giriş yapın",
+  "admin.setting.dtdd_api_key": "DoesTheDogDie API anahtarı (içerik uyarıları, ticari olmayan)",
+  "admin.signals.title": "Diğer sitelerden içerik sinyalleri",
+  "admin.signals.hint": "Bu eser için topluluk etiketleri ve resmi derecelendirmeler. İşaret seviyelerini belirlerken kanıt olarak kullanın.",
+  "admin.signals.loading": "Sinyaller toplanıyor…",
+  "admin.signals.none": "Bu eser için sinyal bulunamadı.",
+  "admin.signals.error": "Sinyaller yüklenemedi. Daha sonra tekrar deneyin.",
+  "admin.signals.adult": "AniList'te yetişkin (18+) içerik olarak işaretli.",
+  "admin.signals.tags": "AniList topluluk etiketleri (ilgi %)",
+  "admin.signals.age_rating": "Yaş derecelendirmesi (Kitsu)",
+  "admin.signals.certifications": "Ülkelere göre resmi yaş derecelendirmeleri",
+  "admin.signals.keywords": "TMDB anahtar kelimeleri",
+  "admin.signals.warnings": "Topluluk içerik uyarıları",
+  "admin.signals.kurdish_titles": "Kürtçe başlıklar (Wikidata)",
+  "admin.signals.spoiler": "sürprizbozan",
+  "admin.signals.sources": "Kaynaklar"
 }

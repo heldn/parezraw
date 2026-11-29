@@ -45,6 +45,27 @@
 <p class="adm-hint ai-review-off">{{.T "admin.ai.not_configured"}} <a href="{{.LocalePrefix}}/admin/settings">{{.T "admin.section.settings"}}</a></p>
 {{end}}
 
+{{if .SignalsEnabled}}
+<details class="panel signals-panel" open data-signals
+  data-url="{{.LocalePrefix}}/admin/submissions/{{.Sub.ID}}/signals"
+  data-t-loading="{{.T "admin.signals.loading"}}"
+  data-t-none="{{.T "admin.signals.none"}}"
+  data-t-error="{{.T "admin.signals.error"}}"
+  data-t-adult="{{.T "admin.signals.adult"}}"
+  data-t-tags="{{.T "admin.signals.tags"}}"
+  data-t-age="{{.T "admin.signals.age_rating"}}"
+  data-t-certs="{{.T "admin.signals.certifications"}}"
+  data-t-keywords="{{.T "admin.signals.keywords"}}"
+  data-t-warnings="{{.T "admin.signals.warnings"}}"
+  data-t-titles="{{.T "admin.signals.kurdish_titles"}}"
+  data-t-spoiler="{{.T "admin.signals.spoiler"}}"
+  data-t-sources="{{.T "admin.signals.sources"}}">
+  <summary class="panel-title">{{.T "admin.signals.title"}}</summary>
+  <p class="adm-hint">{{.T "admin.signals.hint"}}</p>
+  <div class="signals-body" data-signals-body aria-live="polite"></div>
+</details>
+{{end}}
+
 {{with index .Queue 0}}
 <div class="adm-review-split">
   <section class="panel adm-review-submitted">
