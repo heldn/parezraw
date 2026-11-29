@@ -1,16 +1,23 @@
 {{define "content"}}
+<div style="margin-bottom: 0.75rem;">
+  <a class="admin-back-link" href="{{.LocalePrefix}}/helpers">{{if eq .Dir "rtl"}}→{{else}}←{{end}} {{.T "helpers.back_to_list"}}</a>
+</div>
+
 <section class="panel">
-  <div class="section-head" style="margin-top: 0;">
-    <div>
-      <h1 class="section-title" style="margin-bottom: 0.25rem;">
-        {{if .Helper.DisplayName}}{{.Helper.DisplayName}}{{else}}{{.Helper.Username}}{{end}}
-      </h1>
-      <div class="work-card-sub">@{{.Helper.Username}}</div>
+  <div class="helpers-hero-main">
+    <div class="helper-identity">
+      <span class="helper-avatar helper-avatar-lg" aria-hidden="true">{{.Initials}}</span>
+      <div>
+        <h1 class="section-title" style="margin-bottom: 0.2rem;">
+          {{if .Helper.DisplayName}}{{.Helper.DisplayName}}{{else}}{{.Helper.Username}}{{end}}
+        </h1>
+        <div class="work-card-sub" dir="ltr">@{{.Helper.Username}}</div>
+      </div>
     </div>
     <span class="badge level-0">{{.Helper.ApprovedCount}} {{.T "helpers.approved_count"}}</span>
   </div>
   {{if .Helper.Bio}}
-    <p style="margin: 0.65rem 0 0;">{{.Helper.Bio}}</p>
+    <p style="margin: 0.85rem 0 0; color: var(--text-muted);">{{.Helper.Bio}}</p>
   {{end}}
 </section>
 
@@ -18,14 +25,44 @@
   <div class="section-head">
     <h2 class="section-title">{{.T "helpers.contributions"}}</h2>
   </div>
+
+  <nav class="media-tabs" aria-label="{{.T "search.filter_type"}}">
+    <a class="media-tab {{if eq .MediaType ""}}active{{end}}" href="{{.LocalePrefix}}/helpers/{{.Helper.Username}}">
+      <span>{{.T "home.all_types"}}</span>
+    </a>
+    {{range .MediaTypes}}
+      <a class="media-tab {{if eq $.MediaType .Value}}active{{end}}" href="{{$.LocalePrefix}}/helpers/{{$.Helper.Username}}?type={{.Value}}">
+        {{.Icon}}
+        <span>{{.Label}}</span>
+      </a>
+    {{end}}
+  </nav>
+
   {{if .Works}}
     <div class="works-grid">
       {{range .Works}}
         {{template "work_card" .}}
       {{end}}
     </div>
+
+    {{if or .HasPrev .HasNext}}
+      <nav class="pagination" aria-label="Pagination">
+        {{if .HasPrev}}
+          <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/helpers/{{.Helper.Username}}?{{if .MediaType}}type={{.MediaType}}&{{end}}page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
+        {{end}}
+        <span>{{.T "pagination.page"}} {{.Page}}</span>
+        {{if .HasNext}}
+          <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/helpers/{{.Helper.Username}}?{{if .MediaType}}type={{.MediaType}}&{{end}}page={{.NextPage}}">{{.T "pagination.next"}}</a>
+        {{end}}
+      </nav>
+    {{end}}
   {{else}}
-    <div class="empty-state">{{.T "helpers.no_contributions"}}</div>
+    <div class="empty-state">
+      <p>{{if .MediaType}}{{.T "home.empty_results"}}{{else}}{{.T "helpers.no_contributions"}}{{end}}</p>
+      {{if .MediaType}}
+        <a class="btn btn-secondary" href="{{.LocalePrefix}}/helpers/{{.Helper.Username}}">{{.T "home.clear_filters"}}</a>
+      {{end}}
+    </div>
   {{end}}
 </section>
 {{end}}

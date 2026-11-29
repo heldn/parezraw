@@ -193,10 +193,10 @@
             {{if .Description}}<div class="work-card-sub">{{.Description}}</div>{{end}}
           </div>
           <div class="level-pills">
-            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="0" {{if and .Set (eq .Level 0)}}checked{{end}} required {{if .Hidden}}disabled{{end}}><span>0</span></label>
-            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="1" {{if and .Set (eq .Level 1)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>1</span></label>
-            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="2" {{if and .Set (eq .Level 2)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>2</span></label>
-            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="3" {{if and .Set (eq .Level 3)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>3</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="0" {{if and .Set (eq .Level 0)}}checked{{end}} required {{if .Hidden}}disabled{{end}}><span>{{$.T "level.0.short"}}</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="1" {{if and .Set (eq .Level 1)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>{{$.T "level.1.short"}}</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="2" {{if and .Set (eq .Level 2)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>{{$.T "level.2.short"}}</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="3" {{if and .Set (eq .Level 3)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>{{$.T "level.3.short"}}</span></label>
           </div>
           <input class="field-input" type="text" name="note_{{.Key}}" value="{{.Note}}" maxlength="240" placeholder="{{$.T "submit.note_placeholder"}}" {{if .Hidden}}disabled{{end}}>
         </div>

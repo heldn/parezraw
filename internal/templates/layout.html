@@ -25,15 +25,10 @@
       <button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-label="Menu">☰</button>
 
       <nav class="nav-links" data-nav-links>
-        <a class="nav-link {{if eq .ActiveNav "home"}}active{{end}}" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg><span>{{.T "nav.home"}}</span></a>
         <a class="nav-link {{if eq .ActiveNav "search"}}active{{end}}" href="{{.LocalePrefix}}/search"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>{{.T "nav.search"}}</span></a>
         <a class="nav-link {{if eq .ActiveNav "guide"}}active{{end}}" href="{{.LocalePrefix}}/guide"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7Z"/><path d="m9 12 2 2 4-4"/></svg><span>{{.T "nav.guide"}}</span></a>
         <a class="nav-link {{if eq .ActiveNav "helpers"}}active{{end}}" href="{{.LocalePrefix}}/helpers"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3m1-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v2"/></svg><span>{{.T "nav.helpers"}}</span></a>
-        <a class="nav-link {{if eq .ActiveNav "about"}}active{{end}}" href="{{.LocalePrefix}}/about"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg><span>{{.T "nav.about"}}</span></a>
         <a class="nav-link nav-link-cta {{if eq .ActiveNav "submit"}}active{{end}}" href="{{.LocalePrefix}}/submit"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>{{.T "nav.submit"}}</span></a>
-        {{if and .User (eq .User.Role "admin")}}
-          <a class="nav-link {{if eq .ActiveNav "admin"}}active{{end}}" href="{{.LocalePrefix}}/admin"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>{{.T "nav.admin"}}</span></a>
-        {{end}}
       </nav>
 
       <div class="nav-actions" data-nav-actions>
@@ -47,11 +42,22 @@
         </div>
 
         {{if .User}}
-          <a class="user-pill" href="{{.LocalePrefix}}/account" title="{{.T "nav.account"}}">{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</a>
-          <form class="inline-form" method="post" action="{{.LocalePrefix}}/logout">
-            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <button type="submit" class="btn btn-secondary btn-sm">{{.T "nav.logout"}}</button>
-          </form>
+          <details class="user-menu" data-user-menu>
+            <summary class="user-pill">
+              <span>{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Username}}{{end}}</span>
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+            </summary>
+            <div class="user-menu-panel">
+              <a class="user-menu-item" href="{{.LocalePrefix}}/account">{{.T "account.title"}}</a>
+              {{if eq .User.Role "admin"}}
+                <a class="user-menu-item" href="{{.LocalePrefix}}/admin">{{.T "nav.admin"}}</a>
+              {{end}}
+              <form class="inline-form" method="post" action="{{.LocalePrefix}}/logout">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+                <button type="submit" class="user-menu-item user-menu-danger">{{.T "nav.logout"}}</button>
+              </form>
+            </div>
+          </details>
         {{else}}
           <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/login">{{.T "nav.login"}}</a>
         {{end}}
@@ -74,6 +80,10 @@
         <a href="{{.LocalePrefix}}/about">{{.T "nav.about"}}</a>
         <span>•</span>
         <a href="{{.LocalePrefix}}/helpers">{{.T "nav.helpers"}}</a>
+        <span>•</span>
+        <a href="https://heldn.site/" target="_blank" rel="noopener noreferrer">heldn.site</a>
+        <span>•</span>
+        <a href="https://kurdolphin.com/" target="_blank" rel="noopener noreferrer">Kurdolphin</a>
       </div>
     </div>
   </footer>

@@ -1,4 +1,4 @@
-/* Task 9: Shareable Muhafid-style JPG card generator.
+/* Shareable JPG rating card generator.
  * Draws the embedded #work-card-data payload onto an offscreen canvas
  * (1920x1080 landscape / 1200x1500 portrait) and provides Download JPG
  * and Copy Image with a clipboard fallback toast. Same-origin poster
@@ -40,15 +40,20 @@
   };
 
   var PALETTE = {
-    bg: '#081713',
-    surface: '#10251e',
-    surface3: '#224538',
-    text: '#f5f2e8',
-    muted: '#a3b5ab',
-    accent: '#d6a947',
-    border: 'rgba(61, 110, 89, 0.55)',
-    level: ['#59c69a', '#e3c25b', '#f2913d', '#f27d7d'],
-    levelBg: ['rgba(89, 198, 154, 0.16)', 'rgba(227, 194, 91, 0.16)', 'rgba(242, 145, 61, 0.17)', 'rgba(242, 125, 125, 0.18)']
+    canvasBg: '#f1f5f9',
+    cardBg: '#ffffff',
+    surface2: '#f8fafc',
+    surface3: '#e2e8f0',
+    text: '#0f172a',
+    muted: '#475569',
+    accent: '#1d4ed8',
+    border: '#cbd5e1',
+    borderSoft: '#e2e8f0',
+    level: ['#15803d', '#a16207', '#c2410c', '#b91c1c'],
+    levelBg: ['#dcfce7', '#fef9c3', '#ffedd5', '#fee2e2'],
+    levelBorder: ['#86efac', '#fde047', '#fdba74', '#fca5a5'],
+    excBg: '#dcfce7',
+    excText: '#15803d'
   };
 
   var FONT_STACK = "'Vazirmatn', 'Noto Sans', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif";
@@ -112,13 +117,15 @@
 
   function drawPosterBox(x, y, w, h) {
     ctx.save();
-    roundRect(ctx, x, y, w, h, 28);
+    roundRect(ctx, x, y, w, h, 20);
     ctx.clip();
-    ctx.fillStyle = PALETTE.surface;
+    ctx.fillStyle = PALETTE.surface2;
     ctx.fillRect(x, y, w, h);
 
     if (state.poster) {
       var img = state.poster;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       var scale = Math.max(w / img.width, h / img.height);
       var dw = img.width * scale;
       var dh = img.height * scale;
@@ -127,48 +134,49 @@
       ctx.fillStyle = PALETTE.surface3;
       ctx.fillRect(x, y, w, h);
       ctx.fillStyle = PALETTE.muted;
-      ctx.font = '600 34px ' + FONT_STACK;
+      ctx.font = '600 32px ' + FONT_STACK;
       ctx.textAlign = 'center';
       ctx.fillText('…', x + w / 2, y + h / 2);
     } else {
       ctx.fillStyle = PALETTE.surface3;
       ctx.fillRect(x, y, w, h);
       ctx.fillStyle = PALETTE.muted;
-      ctx.font = '600 40px ' + FONT_STACK;
+      ctx.font = '700 36px ' + FONT_STACK;
       ctx.textAlign = 'center';
-      var lines = wrapText(ctx, card.title, ctx.font, w - 60, 2);
-      var startY = y + h / 2 - (lines.length - 1) * 30;
+      var lines = wrapText(ctx, card.title, ctx.font, w - 48, 3);
+      var startY = y + h / 2 - ((lines.length - 1) * 28);
       for (var li = 0; li < lines.length; li++) {
-        ctx.fillText(lines[li], x + w / 2, startY + li * 60);
+        ctx.fillText(lines[li], x + w / 2, startY + li * 54);
       }
     }
     ctx.restore();
 
     ctx.save();
-    roundRect(ctx, x, y, w, h, 28);
+    roundRect(ctx, x, y, w, h, 20);
     ctx.strokeStyle = PALETTE.border;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawPill(text, font, fillColor, textColor, anchorX, y, alignRight) {
+  function drawPill(text, font, fillColor, textColor, borderColor, anchorX, y, alignRight) {
     ctx.save();
     ctx.font = font;
-    var padX = 26;
+    var padX = 24;
     var tw = ctx.measureText(text).width;
-    var th = 52;
+    var th = 50;
     var pw = tw + padX * 2;
     var x = alignRight ? anchorX - pw : anchorX;
-    roundRect(ctx, x, y, pw, th, 26);
+    roundRect(ctx, x, y, pw, th, 14);
     ctx.fillStyle = fillColor;
     ctx.fill();
-    ctx.strokeStyle = PALETTE.border;
+    ctx.strokeStyle = borderColor || PALETTE.border;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = textColor;
-    ctx.textAlign = 'left';
-    ctx.fillText(text, x + padX, y + th / 2 + 10);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + pw / 2, y + th / 2 + 1);
     ctx.restore();
     return pw;
   }
@@ -178,8 +186,19 @@
     ctx.font = font;
     ctx.fillStyle = color;
     ctx.textAlign = alignRight ? 'right' : 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.fillText(text, anchorX, y);
     ctx.restore();
+  }
+
+  function formatLevelBadge() {
+    var lvl = Math.max(0, Math.min(3, card.max_level | 0));
+    var shortLbl = card.level_short || ('' + lvl);
+    var fullLbl = card.level_label || '';
+    if (fullLbl && fullLbl !== shortLbl) {
+      return shortLbl + ' — ' + fullLbl;
+    }
+    return shortLbl;
   }
 
   function render() {
@@ -192,28 +211,72 @@
     ctx.direction = isRTL() ? 'rtl' : 'ltr';
     ctx.textBaseline = 'alphabetic';
 
-    ctx.fillStyle = PALETTE.bg;
+    // Outer canvas background
+    ctx.fillStyle = PALETTE.canvasBg;
     ctx.fillRect(0, 0, W, H);
+
+    // Main white card
+    var outerPad = 36;
+    var cardX = outerPad;
+    var cardY = outerPad;
+    var cardW = W - outerPad * 2;
+    var cardH = H - outerPad * 2;
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+    ctx.fillStyle = PALETTE.cardBg;
+    ctx.fill();
+    ctx.clip();
     ctx.fillStyle = PALETTE.accent;
-    ctx.fillRect(0, 0, W, 10);
+    ctx.fillRect(cardX, cardY, cardW, 10);
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+    ctx.strokeStyle = PALETTE.border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
 
     var isLandscape = state.format === 'landscape';
-    var pad = 64;
-    var posterW = isLandscape ? 600 : W - pad * 2;
-    var posterH = isLandscape ? H - pad * 2 : 660;
-    var posterX = pad;
-    var posterY = pad;
+    var innerPad = 56;
+    var contentX = cardX + innerPad;
+    var contentY = cardY + innerPad + 8;
+    var contentW = cardW - innerPad * 2;
+    var footerY = cardY + cardH - 38;
+    var dividerY = cardY + cardH - 86;
 
-    drawPosterBox(posterX, posterY, posterW, posterH);
+    var posterW, posterH, posterX, posterY;
+    var textX, textW, y;
 
-    var textX = isLandscape ? posterX + posterW + 64 : pad;
-    var textW = isLandscape ? W - textX - pad : W - pad * 2;
-    var y = isLandscape ? pad + 24 : posterY + posterH + 48;
+    if (isLandscape) {
+      posterH = dividerY - contentY - 24;
+      posterW = Math.round(posterH * (2 / 3));
+      posterX = isRTL() ? (contentX + contentW - posterW) : contentX;
+      posterY = contentY;
+      drawPosterBox(posterX, posterY, posterW, posterH);
+
+      textW = contentW - posterW - 56;
+      textX = isRTL() ? contentX : (contentX + posterW + 56);
+      y = contentY + 48;
+    } else {
+      // Portrait: crisp 2:3 poster beside title/meta header block, flags below across full width
+      posterW = 340;
+      posterH = 510;
+      posterX = isRTL() ? (contentX + contentW - posterW) : contentX;
+      posterY = contentY;
+      drawPosterBox(posterX, posterY, posterW, posterH);
+
+      textW = contentW - posterW - 44;
+      textX = isRTL() ? contentX : (contentX + posterW + 44);
+      y = contentY + 48;
+    }
+
     var rightEdge = textX + textW;
     var anchorX = isRTL() ? rightEdge : textX;
     var align = isRTL() ? 'right' : 'left';
 
-    var titleFont = (isLandscape ? '700 62px ' : '700 56px ') + FONT_STACK;
+    var titleFont = (isLandscape ? '800 56px ' : '800 48px ') + FONT_STACK;
     var lines = wrapText(ctx, card.title, titleFont, textW, 2);
     ctx.save();
     ctx.font = titleFont;
@@ -221,15 +284,15 @@
     ctx.textAlign = align;
     for (var ti = 0; ti < lines.length; ti++) {
       ctx.fillText(lines[ti], anchorX, y);
-      y += 76;
+      y += isLandscape ? 68 : 60;
     }
     ctx.restore();
 
     if (card.alt_title) {
-      var altFont = (isLandscape ? '400 34px ' : '400 30px ') + FONT_STACK;
+      var altFont = (isLandscape ? '400 30px ' : '400 26px ') + FONT_STACK;
       var altLines = wrapText(ctx, card.alt_title, altFont, textW, 1);
-      drawRowText(altLines[0] || card.alt_title, altFont, PALETTE.muted, anchorX, y + 6, isRTL());
-      y += 56;
+      drawRowText(altLines[0] || card.alt_title, altFont, PALETTE.muted, anchorX, y + 2, isRTL());
+      y += 46;
     }
 
     var metaParts = [];
@@ -243,65 +306,77 @@
       metaParts.push(card.length_label);
     }
     if (metaParts.length) {
-      drawRowText(metaParts.join(' • '), (isLandscape ? '500 30px ' : '500 26px ') + FONT_STACK, PALETTE.muted, anchorX, y + 8, isRTL());
-      y += 56;
+      drawRowText(metaParts.join(' • '), (isLandscape ? '600 28px ' : '600 25px ') + FONT_STACK, PALETTE.muted, anchorX, y + 6, isRTL());
+      y += 50;
     }
 
     if (card.level_short || card.level_label) {
       var lvl = Math.max(0, Math.min(3, card.max_level | 0));
-      var badgeText = (card.level_short || ('' + lvl)) + ' — ' + (card.level_label || '');
-      drawPill(badgeText, '700 30px ' + FONT_STACK, PALETTE.levelBg[lvl], PALETTE.level[lvl], anchorX, y, isRTL());
-      y += 84;
+      drawPill(formatLevelBadge(), '700 28px ' + FONT_STACK, PALETTE.levelBg[lvl], PALETTE.level[lvl], PALETTE.levelBorder[lvl], anchorX, y, isRTL());
+      y += 74;
     }
 
-    var flagFont = '600 30px ' + FONT_STACK;
-    var noteFont = '400 24px ' + FONT_STACK;
+    // In portrait mode, drop below the poster for full-width flags & exceptions
+    if (!isLandscape) {
+      y = Math.max(y + 16, posterY + posterH + 46);
+      textX = contentX;
+      textW = contentW;
+      anchorX = isRTL() ? (contentX + contentW) : contentX;
+    }
+
+    var flagFont = '700 26px ' + FONT_STACK;
+    var noteFont = '400 23px ' + FONT_STACK;
     if (card.flags && card.flags.length) {
-      for (var fi = 0; fi < card.flags.length && y < H - 190; fi++) {
+      for (var fi = 0; fi < card.flags.length && y < dividerY - 64; fi++) {
         var flag = card.flags[fi];
         var fl = Math.max(0, Math.min(3, flag.level | 0));
         var label = flag.label || flag.key;
-        drawPill(label + '  ' + (flag.level_short || flag.level), flagFont, PALETTE.levelBg[fl], PALETTE.level[fl], anchorX, y, isRTL());
-        y += 64;
-        if (flag.note) {
+        var fShort = flag.level_short || ('' + fl);
+        drawPill(label + ' · ' + fShort, flagFont, PALETTE.levelBg[fl], PALETTE.level[fl], PALETTE.levelBorder[fl], anchorX, y, isRTL());
+        y += 62;
+        if (flag.note && y < dividerY - 24) {
           var noteLines = wrapText(ctx, flag.note, noteFont, textW, 1);
           if (noteLines.length) {
-            drawRowText(noteLines[0], noteFont, PALETTE.muted, anchorX, y - 12, isRTL());
-            y += 34;
+            drawRowText(noteLines[0], noteFont, PALETTE.muted, anchorX, y + 4, isRTL());
+            y += 38;
           }
         }
       }
-    } else if (card.level_label) {
-      var cleanLines = wrapText(ctx, card.level_label, '500 30px ' + FONT_STACK, textW, 1);
-      drawRowText('✓ ' + (cleanLines[0] || card.level_label), '500 30px ' + FONT_STACK, PALETTE.accent, anchorX, y + 4, isRTL());
-      y += 52;
     }
 
-    if (card.exceptions && card.exceptions.length && y < H - 150) {
+    if (card.exceptions && card.exceptions.length && y < dividerY - 46) {
       var exNames = card.exceptions.map(function (ex) {
         return typeof ex === 'string' ? ex : (ex.label || ex.key);
       });
-      drawRowText('✓ ' + exNames.join('  •  '), '500 26px ' + FONT_STACK, PALETTE.accent, anchorX, y + 10, isRTL());
-      y += 50;
+      var exLine = '✓ ' + exNames.join('  •  ');
+      var exWrapped = wrapText(ctx, exLine, '600 25px ' + FONT_STACK, textW, 1);
+      drawRowText(exWrapped[0] || exLine, '600 25px ' + FONT_STACK, PALETTE.excText, anchorX, y + 12, isRTL());
+      y += 46;
     }
 
-    if (card.helpers && card.helpers.length && y < H - 110) {
-      var helpersText = card.helpers.join(', ');
-      var helperLines = wrapText(ctx, helpersText, '400 24px ' + FONT_STACK, textW, 1);
-      drawRowText(helperLines[0] || helpersText, '400 24px ' + FONT_STACK, PALETTE.muted, anchorX, y, isRTL());
-      y += 40;
+    if (card.helpers && card.helpers.length && y < dividerY - 30) {
+      var helpersText = card.helpers.join(' • ');
+      var helperLines = wrapText(ctx, helpersText, '500 22px ' + FONT_STACK, textW, 1);
+      drawRowText(helperLines[0] || helpersText, '500 22px ' + FONT_STACK, PALETTE.muted, anchorX, y + 8, isRTL());
     }
 
-    var footerFont = '500 26px ' + FONT_STACK;
+    // Footer divider & branding
     ctx.save();
-    ctx.font = footerFont;
+    ctx.strokeStyle = PALETTE.borderSoft;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(contentX, dividerY);
+    ctx.lineTo(contentX + contentW, dividerY);
+    ctx.stroke();
+
+    ctx.font = '600 24px ' + FONT_STACK;
     ctx.fillStyle = PALETTE.muted;
-    var brandX = isRTL() ? W - pad - 8 : pad + 8;
-    var verX = isRTL() ? pad + 8 : W - pad - 8;
+    var brandX = isRTL() ? (contentX + contentW) : contentX;
+    var verX = isRTL() ? contentX : (contentX + contentW);
     ctx.textAlign = isRTL() ? 'right' : 'left';
-    ctx.fillText(card.footer_brand || card.brand || card.site_name || 'parezraw', brandX, H - 40);
+    ctx.fillText(card.footer_brand || card.brand || card.site_name || 'Parezraw', brandX, footerY);
     ctx.textAlign = isRTL() ? 'left' : 'right';
-    ctx.fillText('v' + (card.guide_version || 1), verX, H - 40);
+    ctx.fillText('v' + (card.guide_version || 1), verX, footerY);
     ctx.restore();
   }
 
@@ -339,7 +414,7 @@
   }
 
   function toJpegBlob(cb) {
-    toImageBlob('image/jpeg', 0.92, cb);
+    toImageBlob('image/jpeg', 0.95, cb);
   }
 
   function toPngBlob(cb) {

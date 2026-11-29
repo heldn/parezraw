@@ -1,40 +1,110 @@
 {{define "content"}}
-<section class="panel">
-  <h1 class="section-title" style="margin-bottom: 0.4rem;">{{.T "helpers.title"}}</h1>
-  <p class="work-card-sub" style="margin: 0;">{{.T "helpers.subtitle"}}</p>
-</section>
+<section class="panel helpers-hero">
+  <div class="helpers-hero-main">
+    <div>
+      <h1 class="section-title" style="margin-bottom: 0.35rem;">{{.T "helpers.title"}}</h1>
+      <p class="work-card-sub" style="margin: 0; max-width: 60ch;">{{.T "helpers.subtitle"}}</p>
+    </div>
+    <a class="btn btn-primary" href="{{if .User}}{{.LocalePrefix}}/submit{{else}}{{.LocalePrefix}}/register{{end}}">
+      {{if .User}}{{.T "nav.submit"}}{{else}}{{.T "helpers.become_cta"}}{{end}}
+    </a>
+  </div>
 
-<section class="panel">
-  {{if .Helpers}}
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{.T "helpers.rank"}}</th>
-          <th>{{.T "helpers.helper"}}</th>
-          <th>{{.T "helpers.approved_count"}}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range $i, $h := .Helpers}}
-          <tr>
-            <td><strong>#{{add $i 1}}</strong></td>
-            <td>
-              <a href="{{$.LocalePrefix}}/helpers/{{$h.Username}}" style="color: var(--accent); font-weight: 600;">
-                {{if $h.DisplayName}}{{$h.DisplayName}}{{else}}{{$h.Username}}{{end}}
-              </a>
-              <span class="work-card-sub">@{{$h.Username}}</span>
-            </td>
-            <td><span class="badge level-0">{{$h.ApprovedCount}}</span></td>
-          </tr>
-        {{end}}
-      </tbody>
-    </table>
-  {{else}}
-    <div class="empty-state">
-      <p>{{.T "helpers.no_contributions"}}</p>
-      <p class="work-card-sub">{{.T "helpers.empty_invite"}}</p>
-      <a class="btn btn-primary" href="{{if .User}}{{.LocalePrefix}}/submit{{else}}{{.LocalePrefix}}/register{{end}}">{{if .User}}{{.T "nav.submit"}}{{else}}{{.T "helpers.become_cta"}}{{end}}</a>
+  {{if gt .Stats.TotalHelpers 0}}
+    <div class="helpers-stats">
+      <div class="helper-stat-pill">
+        <span class="helper-stat-num">{{.Stats.TotalHelpers}}</span>
+        <span class="helper-stat-label">{{.T "helpers.total_helpers"}}</span>
+      </div>
+      <div class="helper-stat-pill">
+        <span class="helper-stat-num">{{.Stats.TotalContributions}}</span>
+        <span class="helper-stat-label">{{.T "helpers.total_contributions"}}</span>
+      </div>
     </div>
   {{end}}
+
+  <form class="search-form" method="get" action="{{.LocalePrefix}}/helpers" style="margin-top: 1rem;">
+    <label class="sr-only" for="helpers-search">{{.T "helpers.search_placeholder"}}</label>
+    <input
+      id="helpers-search"
+      class="field-input"
+      type="search"
+      name="q"
+      value="{{.Query}}"
+      placeholder="{{.T "helpers.search_placeholder"}}"
+    >
+    <button type="submit" class="btn btn-secondary">{{.T "search.submit"}}</button>
+    {{if .Query}}
+      <a class="btn btn-secondary" href="{{.LocalePrefix}}/helpers">{{.T "home.clear_filters"}}</a>
+    {{end}}
+  </form>
 </section>
+
+{{if .HasHelpers}}
+  {{if .TopThree}}
+    <section class="helpers-podium" aria-label="Top contributors">
+      {{range .TopThree}}
+        <a class="helper-podium-card helper-rank-{{.Rank}}" href="{{$.LocalePrefix}}/helpers/{{.Username}}">
+          <div class="helper-podium-top">
+            <span class="helper-rank-badge">#{{.Rank}}</span>
+            <span class="badge level-0">{{.ApprovedCount}} {{$.T "helpers.approved_count"}}</span>
+          </div>
+          <div class="helper-identity">
+            <span class="helper-avatar" aria-hidden="true">{{.Initials}}</span>
+            <div class="helper-names">
+              <strong class="helper-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</strong>
+              <span class="work-card-sub" dir="ltr">@{{.Username}}</span>
+            </div>
+          </div>
+          {{if .Bio}}
+            <p class="helper-bio">{{.Bio}}</p>
+          {{end}}
+        </a>
+      {{end}}
+    </section>
+  {{end}}
+
+  {{if .Rest}}
+    <section class="helpers-list" aria-label="{{.T "helpers.title"}}">
+      {{range .Rest}}
+        <a class="helper-row-card" href="{{$.LocalePrefix}}/helpers/{{.Username}}">
+          <span class="helper-rank-num">#{{.Rank}}</span>
+          <span class="helper-avatar helper-avatar-sm" aria-hidden="true">{{.Initials}}</span>
+          <div class="helper-row-main">
+            <div class="helper-row-head">
+              <strong class="helper-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</strong>
+              <span class="work-card-sub" dir="ltr">@{{.Username}}</span>
+            </div>
+            {{if .Bio}}
+              <p class="helper-bio-inline">{{.Bio}}</p>
+            {{end}}
+          </div>
+          <span class="badge level-0">{{.ApprovedCount}}</span>
+        </a>
+      {{end}}
+    </section>
+  {{end}}
+
+  {{if or .HasPrev .HasNext}}
+    <nav class="pagination" aria-label="Pagination">
+      {{if .HasPrev}}
+        <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/helpers?{{if .Query}}q={{.Query}}&{{end}}page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
+      {{end}}
+      <span>{{.T "pagination.page"}} {{.Page}}</span>
+      {{if .HasNext}}
+        <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/helpers?{{if .Query}}q={{.Query}}&{{end}}page={{.NextPage}}">{{.T "pagination.next"}}</a>
+      {{end}}
+    </nav>
+  {{end}}
+{{else}}
+  <div class="empty-state">
+    <p>{{if .Query}}{{.T "search.no_results"}}{{else}}{{.T "helpers.no_contributions"}}{{end}}</p>
+    {{if not .Query}}
+      <p class="work-card-sub">{{.T "helpers.empty_invite"}}</p>
+      <a class="btn btn-primary" href="{{if .User}}{{.LocalePrefix}}/submit{{else}}{{.LocalePrefix}}/register{{end}}">{{if .User}}{{.T "nav.submit"}}{{else}}{{.T "helpers.become_cta"}}{{end}}</a>
+    {{else}}
+      <a class="btn btn-secondary" href="{{.LocalePrefix}}/helpers">{{.T "home.clear_filters"}}</a>
+    {{end}}
+  </div>
+{{end}}
 {{end}}

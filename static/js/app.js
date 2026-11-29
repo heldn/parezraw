@@ -17,6 +17,36 @@
     });
   }
 
+  // Account dropdown menu: close on outside click or Escape
+  var userMenu = document.querySelector("[data-user-menu]");
+  if (userMenu) {
+    document.addEventListener("click", function (e) {
+      if (userMenu.open && !userMenu.contains(e.target)) {
+        userMenu.open = false;
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && userMenu.open) {
+        userMenu.open = false;
+      }
+    });
+  }
+
+  // "/" shortcut to focus the main search box
+  var primarySearch = document.querySelector("[data-live-search]");
+  if (primarySearch) {
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      var tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (document.activeElement && document.activeElement.isContentEditable)) {
+        return;
+      }
+      e.preventDefault();
+      primarySearch.focus();
+      if (primarySearch.select) { primarySearch.select(); }
+    });
+  }
+
   // Admin "featured": find a work by title instead of typing its numeric id.
   var picker = document.querySelector("[data-work-picker]");
   if (picker) {

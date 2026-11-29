@@ -49,6 +49,13 @@ var (
 type mediaOption struct {
 	Value string
 	Label string
+	Count int
+	Icon  template.HTML
+}
+
+type sortOption struct {
+	Value string
+	Label string
 }
 
 type homeView struct {
@@ -59,9 +66,12 @@ type homeView struct {
 	Works       []templates.WorkCard
 	MediaTypes  []mediaOption
 	Exceptions  []templates.ExceptionBadge
+	SortOptions []sortOption
 	MediaType   string
 	Exception   string
 	StrictClean bool
+	Sort        string
+	TotalWorks  int
 	Page        int
 	HasPrev     bool
 	HasNext     bool
@@ -76,8 +86,10 @@ type searchView struct {
 	MediaType   string
 	Exception   string
 	StrictClean bool
+	Sort        string
 	MediaTypes  []mediaOption
 	Exceptions  []templates.ExceptionBadge
+	SortOptions []sortOption
 	Works       []templates.WorkCard
 	Page        int
 	HasPrev     bool
@@ -145,6 +157,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 	mediaType := normalizeMediaTypeFilter(r.URL.Query().Get("type"))
 	exception := strings.TrimSpace(r.URL.Query().Get("exception"))
 	strict := isTruthyParam(r.URL.Query().Get("strict"))
+	sortBy := normalizeSortFilter(r.URL.Query().Get("sort"))
 	page := parsePage(r.URL.Query().Get("page"))
 	offset := (page - 1) * browsePageSize
 
@@ -173,6 +186,7 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 			MediaType:   mediaType,
 			Exception:   exception,
 			StrictClean: strict,
+			Sort:        sortBy,
 			Limit:       browsePageSize + 1,
 			Offset:      offset,
 		})
@@ -193,6 +207,13 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 		browseWorks = browseWorks[:browsePageSize]
 	}
 
+	var typeCounts map[string]int
+	if counter, ok := s.deps.Catalog.(browseCounter); ok {
+		if c, err := counter.CountBrowseByMediaType(ctx, strict, exception); err == nil {
+			typeCounts = c
+		}
+	}
+
 	loc := i18n.LocaleFromContext(ctx)
 	featuredCards := make([]templates.WorkCard, 0, len(featuredWorks))
 	for _, fw := range featuredWorks {
@@ -210,17 +231,21 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 		browseCards = append(browseCards, s.buildWorkCard(r, bw, guideFlags, false))
 	}
 
+	mediaOpts, totalWorks := s.mediaOptionsWithCounts(loc, typeCounts)
 	view := homeView{
 		BaseData:    s.baseData(r, "home", ""),
 		BannerText:  bannerText,
 		BannerURL:   bannerURL,
 		Featured:    featuredCards,
 		Works:       browseCards,
-		MediaTypes:  s.mediaOptions(loc),
+		MediaTypes:  mediaOpts,
 		Exceptions:  s.exceptionOptions(loc, guideFlags),
+		SortOptions: s.sortOptions(loc),
 		MediaType:   mediaType,
 		Exception:   exception,
 		StrictClean: strict,
+		Sort:        sortBy,
+		TotalWorks:  totalWorks,
 		Page:        page,
 		HasPrev:     page > 1,
 		HasNext:     hasNext,
@@ -228,6 +253,37 @@ func (s *server) handleHome(w http.ResponseWriter, r *http.Request) {
 		NextPage:    page + 1,
 	}
 	s.renderer.Render(w, http.StatusOK, "home.html", view)
+}
+
+func (s *server) handleRandom(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	mediaType := normalizeMediaTypeFilter(r.URL.Query().Get("type"))
+	exception := strings.TrimSpace(r.URL.Query().Get("exception"))
+	strict := isTruthyParam(r.URL.Query().Get("strict"))
+
+	if picker, ok := s.deps.Catalog.(randomWorkPicker); ok {
+		wk, err := picker.RandomSafeWork(ctx, mediaType, exception, strict)
+		if err == nil && wk != nil && wk.Slug != "" {
+			http.Redirect(w, r, s.pagePrefix(ctx)+"/work/"+url.PathEscape(wk.Slug), http.StatusSeeOther)
+			return
+		}
+	}
+
+	dest := s.homeRedirectPath(r)
+	q := url.Values{}
+	if mediaType != "" {
+		q.Set("type", mediaType)
+	}
+	if exception != "" {
+		q.Set("exception", exception)
+	}
+	if strict {
+		q.Set("strict", "1")
+	}
+	if encoded := q.Encode(); encoded != "" {
+		dest += "?" + encoded
+	}
+	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
 func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
@@ -238,6 +294,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	mediaType := normalizeMediaTypeFilter(r.URL.Query().Get("type"))
 	exception := strings.TrimSpace(r.URL.Query().Get("exception"))
 	strict := isTruthyParam(r.URL.Query().Get("strict"))
+	sortBy := normalizeSortFilter(r.URL.Query().Get("sort"))
 	page := parsePage(r.URL.Query().Get("page"))
 	offset := (page - 1) * browsePageSize
 
@@ -251,6 +308,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 				MediaType:   mediaType,
 				Exception:   exception,
 				StrictClean: strict,
+				Sort:        sortBy,
 				Limit:       browsePageSize + 1,
 				Offset:      offset,
 			})
@@ -259,6 +317,7 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 				MediaType:   mediaType,
 				Exception:   exception,
 				StrictClean: strict,
+				Sort:        sortBy,
 				Limit:       browsePageSize + 1,
 				Offset:      offset,
 			})
@@ -299,8 +358,10 @@ func (s *server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		MediaType:   mediaType,
 		Exception:   exception,
 		StrictClean: strict,
+		Sort:        sortBy,
 		MediaTypes:  s.mediaOptions(loc),
 		Exceptions:  s.exceptionOptions(loc, guideFlags),
+		SortOptions: s.sortOptions(loc),
 		Works:       cards,
 		Page:        page,
 		HasPrev:     page > 1,
@@ -796,15 +857,59 @@ func (s *server) tLoc(loc, key string) string {
 	return s.deps.I18N.T(loc, key)
 }
 
+type browseCounter interface {
+	CountBrowseByMediaType(ctx context.Context, strict bool, exception string) (map[string]int, error)
+}
+
+type randomWorkPicker interface {
+	RandomSafeWork(ctx context.Context, mediaType, exception string, strict bool) (*catalog.Work, error)
+}
+
+var mediaTypeIcons = map[string]template.HTML{
+	"anime":  `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+	"manga":  `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`,
+	"movie":  `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 12h20"/></svg>`,
+	"series": `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="m17 2-5 5-5-5"/></svg>`,
+	"game":   `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"/></svg>`,
+	"book":   `<svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+}
+
 func (s *server) mediaOptions(loc string) []mediaOption {
+	opts, _ := s.mediaOptionsWithCounts(loc, nil)
+	return opts
+}
+
+func (s *server) mediaOptionsWithCounts(loc string, counts map[string]int) ([]mediaOption, int) {
 	opts := make([]mediaOption, 0, len(allMediaTypes))
+	total := 0
 	for _, mt := range allMediaTypes {
+		cnt := counts[mt]
+		total += cnt
 		opts = append(opts, mediaOption{
 			Value: mt,
 			Label: s.tLoc(loc, "media."+mt),
+			Count: cnt,
+			Icon:  mediaTypeIcons[mt],
 		})
 	}
-	return opts
+	return opts, total
+}
+
+func (s *server) sortOptions(loc string) []sortOption {
+	return []sortOption{
+		{Value: "", Label: s.tLoc(loc, "home.sort_newest")},
+		{Value: "cleanest", Label: s.tLoc(loc, "home.sort_cleanest")},
+		{Value: "year", Label: s.tLoc(loc, "home.sort_year")},
+	}
+}
+
+func normalizeSortFilter(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "cleanest", "year":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
+	}
 }
 
 func (s *server) exceptionOptions(loc string, guideFlags []catalog.GuideFlag) []templates.ExceptionBadge {

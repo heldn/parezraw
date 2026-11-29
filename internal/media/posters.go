@@ -28,7 +28,7 @@ const (
 	maxPosterBytes     = 5 << 20 // 5 MB
 	maxPosterDimension = 8192
 	maxPosterPixels    = 25_000_000
-	posterJPEGQuality  = 88
+	posterJPEGQuality  = 95
 	maxPosterRedirects = 5
 )
 

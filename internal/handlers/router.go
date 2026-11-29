@@ -74,6 +74,7 @@ func NewRouter(deps Deps) http.Handler {
 		app.Use(auth.CSRFMiddleware(deps.AppSecret))
 
 		app.Get("/", srv.handleHome)
+		app.Get("/random", srv.handleRandom)
 		app.Get("/search", srv.handleSearch)
 		app.Get("/api/search", srv.handleAPISearch)
 		app.Get("/work/{slug}", srv.handleWorkDetail)

@@ -104,6 +104,7 @@ type BrowseFilter struct {
 	MediaType   string
 	Exception   string
 	StrictClean bool
+	Sort        string
 	Limit       int
 	Offset      int
 }
@@ -114,6 +115,7 @@ type SearchFilter struct {
 	MediaType   string
 	Exception   string
 	StrictClean bool
+	Sort        string
 	Limit       int
 	Offset      int
 }
@@ -268,6 +270,7 @@ func (r *Repo) SearchWorks(ctx context.Context, f SearchFilter) ([]Work, error) 
 			MediaType:   f.MediaType,
 			Exception:   f.Exception,
 			StrictClean: f.StrictClean,
+			Sort:        f.Sort,
 			Limit:       f.Limit,
 			Offset:      f.Offset,
 		})
@@ -286,6 +289,75 @@ func (r *Repo) ListFeatured(ctx context.Context, limit int) ([]Work, error) {
 	}
 	sql, args := buildFeaturedQuery(limit)
 	return r.queryWorks(ctx, sql, args...)
+}
+
+// CountBrowseByMediaType returns approved safe work counts grouped by media_type.
+func (r *Repo) CountBrowseByMediaType(ctx context.Context, strict bool, exception string) (map[string]int, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+	conds := []string{"status = 'approved'"}
+	if strict {
+		conds = append(conds, "max_level = 0")
+	} else {
+		conds = append(conds, "max_level <= 1")
+	}
+	var args []any
+	if ex := strings.TrimSpace(exception); ex != "" {
+		args = append(args, ex)
+		conds = append(conds, fmt.Sprintf("exceptions -> $%d::text = 'true'::jsonb", len(args)))
+	}
+	sql := fmt.Sprintf(`SELECT media_type, COUNT(*) FROM works WHERE %s GROUP BY media_type`, strings.Join(conds, " AND "))
+	rows, err := r.db.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("counting works by media type: %w", err)
+	}
+	defer rows.Close()
+
+	counts := make(map[string]int)
+	for rows.Next() {
+		var mt string
+		var cnt int
+		if err := rows.Scan(&mt, &cnt); err != nil {
+			return nil, fmt.Errorf("scanning media type count: %w", err)
+		}
+		counts[mt] = cnt
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating media type counts: %w", err)
+	}
+	return counts, nil
+}
+
+// RandomSafeWork returns a random approved safe work (max_level <= 1, or 0 when strict).
+func (r *Repo) RandomSafeWork(ctx context.Context, mediaType, exception string, strict bool) (*Work, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+	conds := []string{"status = 'approved'"}
+	if strict {
+		conds = append(conds, "max_level = 0")
+	} else {
+		conds = append(conds, "max_level <= 1")
+	}
+	var args []any
+	if mt := strings.ToLower(strings.TrimSpace(mediaType)); mt != "" {
+		args = append(args, mt)
+		conds = append(conds, fmt.Sprintf("media_type = $%d", len(args)))
+	}
+	if ex := strings.TrimSpace(exception); ex != "" {
+		args = append(args, ex)
+		conds = append(conds, fmt.Sprintf("exceptions -> $%d::text = 'true'::jsonb", len(args)))
+	}
+	sql := fmt.Sprintf(`SELECT %s FROM works WHERE %s ORDER BY RANDOM() LIMIT 1`, workSelectColumns, strings.Join(conds, " AND "))
+	w, err := scanWork(r.db.QueryRow(ctx, sql, args...))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("selecting random safe work: %w", err)
+	}
+	return &w, nil
 }
 
 // GetBySlug loads an approved work by slug along with its credited helpers.
@@ -575,13 +647,38 @@ func buildBrowseQuery(f BrowseFilter) (string, []any) {
 	offsetIdx := len(args)
 
 	sql := fmt.Sprintf(
-		`SELECT %s FROM works WHERE %s ORDER BY is_featured DESC, updated_at DESC, id DESC LIMIT $%d OFFSET $%d`,
+		`SELECT %s FROM works WHERE %s ORDER BY %s LIMIT $%d OFFSET $%d`,
 		workSelectColumns,
 		strings.Join(conds, " AND "),
+		browseOrderBy(f.Sort),
 		limitIdx,
 		offsetIdx,
 	)
 	return sql, args
+}
+
+func browseOrderBy(sort string) string {
+	switch strings.ToLower(strings.TrimSpace(sort)) {
+	case "cleanest":
+		return "max_level ASC, is_featured DESC, updated_at DESC, id DESC"
+	case "year":
+		return "release_year DESC NULLS LAST, updated_at DESC, id DESC"
+	default:
+		return "is_featured DESC, updated_at DESC, id DESC"
+	}
+}
+
+func searchSecondaryOrderBy(sort string) string {
+	switch strings.ToLower(strings.TrimSpace(sort)) {
+	case "cleanest":
+		return "max_level ASC, id DESC"
+	case "year":
+		return "release_year DESC NULLS LAST, max_level ASC, id DESC"
+	case "newest":
+		return "updated_at DESC, id DESC"
+	default:
+		return "max_level ASC, id DESC"
+	}
 }
 
 func buildFeaturedQuery(limit int) (string, []any) {
@@ -599,6 +696,7 @@ func buildSearchQuery(rawQuery, normQuery string, f SearchFilter) (string, []any
 			MediaType:   f.MediaType,
 			Exception:   f.Exception,
 			StrictClean: f.StrictClean,
+			Sort:        f.Sort,
 			Limit:       f.Limit,
 			Offset:      f.Offset,
 		})
@@ -660,11 +758,11 @@ func buildSearchQuery(rawQuery, normQuery string, f SearchFilter) (string, []any
 			ELSE 3
 		END ASC,
 		GREATEST(similarity(search_blob, $1), word_similarity($1, search_blob)) DESC,
-		max_level ASC,
-		id DESC
+		%s
 		LIMIT $%d OFFSET $%d`,
 		workSelectColumns,
 		strings.Join(conds, " AND "),
+		searchSecondaryOrderBy(f.Sort),
 		limitIdx,
 		offsetIdx,
 	)

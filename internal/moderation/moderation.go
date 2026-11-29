@@ -723,20 +723,60 @@ func (r *Repo) ResolveReport(ctx context.Context, reportID, adminUserID int64, s
 	return checkNotPendingOrNotFound(ctx, r.db, `SELECT EXISTS (SELECT 1 FROM reports WHERE id = $1)`, reportID)
 }
 
+// LeaderboardStats holds aggregate community contribution counts.
+type LeaderboardStats struct {
+	TotalHelpers       int
+	TotalContributions int
+}
+
 // ListLeaderboard returns contributors with approved_count > 0 ordered highest first.
 func (r *Repo) ListLeaderboard(ctx context.Context, limit int) ([]HelperSummary, error) {
+	return r.ListLeaderboardPage(ctx, "", limit, 0)
+}
+
+// GetLeaderboardStats returns the total active helper count and total approved contributions.
+func (r *Repo) GetLeaderboardStats(ctx context.Context) (LeaderboardStats, error) {
+	if err := r.ensureDB(); err != nil {
+		return LeaderboardStats{}, err
+	}
+	var st LeaderboardStats
+	if err := r.db.QueryRow(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(approved_count), 0)
+		FROM users
+		WHERE approved_count > 0
+	`).Scan(&st.TotalHelpers, &st.TotalContributions); err != nil {
+		return LeaderboardStats{}, fmt.Errorf("counting leaderboard stats: %w", err)
+	}
+	return st, nil
+}
+
+// ListLeaderboardPage returns a paginated slice of contributors, optionally filtered by name/username.
+func (r *Repo) ListLeaderboardPage(ctx context.Context, query string, limit, offset int) ([]HelperSummary, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
 	}
 	limit = clampLimit(limit)
+	if offset < 0 {
+		offset = 0
+	}
 
-	rows, err := r.db.Query(ctx, `
+	conds := []string{"approved_count > 0"}
+	var args []any
+	if q := strings.TrimSpace(query); q != "" {
+		esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
+		args = append(args, "%"+esc+"%")
+		conds = append(conds, fmt.Sprintf("(username ILIKE $%d ESCAPE '\\' OR display_name ILIKE $%d ESCAPE '\\')", len(args), len(args)))
+	}
+	args = append(args, limit, offset)
+	sql := fmt.Sprintf(`
 		SELECT id, username, display_name, bio, approved_count
 		FROM users
-		WHERE approved_count > 0
+		WHERE %s
 		ORDER BY approved_count DESC, id ASC
-		LIMIT $1
-	`, limit)
+		LIMIT $%d OFFSET $%d
+	`, strings.Join(conds, " AND "), len(args)-1, len(args))
+
+	rows, err := r.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing leaderboard: %w", err)
 	}
@@ -758,12 +798,22 @@ func (r *Repo) ListLeaderboard(ctx context.Context, limit int) ([]HelperSummary,
 
 // GetHelperProfile returns a contributor's public profile and deduplicated list of credited approved works.
 func (r *Repo) GetHelperProfile(ctx context.Context, username string) (*HelperSummary, error) {
+	return r.GetHelperProfilePage(ctx, username, "", defaultListLimit, 0)
+}
+
+// GetHelperProfilePage returns a contributor's public profile and a paginated, optionally media-type-filtered
+// slice of their credited safe works (max_level <= 1).
+func (r *Repo) GetHelperProfilePage(ctx context.Context, username, mediaType string, limit, offset int) (*HelperSummary, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
 	}
 	norm := strings.ToLower(strings.TrimSpace(username))
 	if norm == "" {
 		return nil, ErrNotFound
+	}
+	limit = clampLimit(limit)
+	if offset < 0 {
+		offset = 0
 	}
 
 	var hs HelperSummary
@@ -780,7 +830,14 @@ func (r *Repo) GetHelperProfile(ctx context.Context, username string) (*HelperSu
 		return nil, fmt.Errorf("loading helper profile %q: %w", norm, err)
 	}
 
-	rows, err := r.db.Query(ctx, `
+	conds := []string{"w.status = 'approved'", "w.max_level <= 1"}
+	args := []any{hs.UserID}
+	if mt := strings.ToLower(strings.TrimSpace(mediaType)); mt != "" {
+		args = append(args, mt)
+		conds = append(conds, fmt.Sprintf("w.media_type = $%d", len(args)))
+	}
+	args = append(args, limit, offset)
+	sql := fmt.Sprintf(`
 		SELECT
 			w.id, w.slug, w.media_type, w.external_source, w.external_id,
 			w.title_ckb, w.title_kmr, w.title_en, w.title_ar, w.title_ja, w.title_romaji,
@@ -795,9 +852,12 @@ func (r *Repo) GetHelperProfile(ctx context.Context, username string) (*HelperSu
 			WHERE user_id = $1
 			GROUP BY work_id
 		) hc ON hc.work_id = w.id
-		WHERE w.status = 'approved'
+		WHERE %s
 		ORDER BY hc.last_contributed_at DESC, w.id DESC
-	`, hs.UserID)
+		LIMIT $%d OFFSET $%d
+	`, strings.Join(conds, " AND "), len(args)-1, len(args))
+
+	rows, err := r.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, fmt.Errorf("loading works for helper %q: %w", norm, err)
 	}

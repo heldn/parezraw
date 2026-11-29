@@ -7,7 +7,7 @@
 {{end}}
 {{if ge .Work.MaxLevel 2}}
   <div class="alert alert-warning">
-    <strong>{{.T "search.level_warning_badge"}} ({{.LevelShort}} — {{.LevelName}}):</strong>
+    <strong>{{.T "search.level_warning_badge"}} ({{.LevelName}}):</strong>
     {{.LevelDesc}}
   </div>
 {{end}}
@@ -26,7 +26,7 @@
       <dl class="meta-list">
         <div class="meta-row">
           <dt class="meta-label">{{.T "work.max_level"}}</dt>
-          <dd style="margin:0;"><span class="badge {{levelClass .Work.MaxLevel}}">{{.LevelShort}} — {{.LevelName}}</span></dd>
+          <dd style="margin:0;"><span class="badge {{levelClass .Work.MaxLevel}}">{{.LevelName}}</span></dd>
         </div>
         <div class="meta-row">
           <dt class="meta-label">{{.T "submit.media_type"}}</dt>
@@ -111,7 +111,7 @@
             <div class="flag-item {{levelClass .Level}}">
               <div class="flag-item-head">
                 <strong>{{.Label}}</strong>
-                <span class="badge {{levelClass .Level}}">{{.LevelShort}} — {{.LevelName}}</span>
+                <span class="badge {{levelClass .Level}}">{{.LevelName}}</span>
               </div>
               {{if .Description}}
                 <div class="work-card-sub" style="margin-top: 0.25rem;">{{.Description}}</div>
@@ -186,10 +186,10 @@
                 <span>{{.Label}}</span>
                 <select class="field-select" name="flag_{{.Key}}" aria-label="{{.Label}}">
                   <option value="">—</option>
-                  <option value="0">0 — {{$.T "level.0.name"}}</option>
-                  <option value="1">1 — {{$.T "level.1.name"}}</option>
-                  <option value="2">2 — {{$.T "level.2.name"}}</option>
-                  <option value="3">3 — {{$.T "level.3.name"}}</option>
+                  <option value="0">{{$.T "level.0.short"}}</option>
+                  <option value="1">{{$.T "level.1.short"}}</option>
+                  <option value="2">{{$.T "level.2.short"}}</option>
+                  <option value="3">{{$.T "level.3.short"}}</option>
                 </select>
                 <input class="field-input" type="text" name="note_{{.Key}}" maxlength="240" placeholder="{{$.T "submit.note_placeholder"}}">
               </div>
