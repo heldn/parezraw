@@ -1,0 +1,29 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <h1 class="section-title">{{.T "admin.section.settings"}}</h1>
+    {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+
+    <section class="panel">
+      <p class="work-card-sub" style="margin-top: -0.4rem; margin-bottom: 1rem;">{{.T "admin.section.settings_desc"}}</p>
+      <form method="post" action="{{.BasePath}}/admin/settings">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <div class="admin-fields">
+          {{range .Settings}}
+          <label class="admin-field {{if .IsSecret}}admin-field-wide{{end}}"><span class="field-label">{{$.T (printf "admin.setting.%s" .Key)}}</span>
+            <input class="field-input" name="{{.Key}}" value="{{.Value}}" {{if .IsSecret}}type="password" autocomplete="off"{{end}}></label>
+          {{if .IsSecret}}
+          <label class="toggle-label chip admin-featured-toggle"><input type="checkbox" name="clear_{{.Key}}" value="1"> {{$.T "admin.clear"}}</label>
+          {{end}}
+          {{end}}
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">{{.T "admin.save_settings"}}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{{end}}

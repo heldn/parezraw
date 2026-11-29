@@ -1,0 +1,14 @@
+# Normalize line endings: this repo must round-trip to Linux servers unchanged.
+* text=auto eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaries — never normalize
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary

@@ -1,0 +1,21 @@
+# Secrets & runtime state — never commit
+.env
+.env.*
+!.env.example
+data/
+*.log
+
+# Go build output
+parezraw
+parezraw.exe
+server
+server.exe
+*.test
+
+# Local working notes / session artifacts (not part of the project)
+.superpowers/
+docs/superpowers/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

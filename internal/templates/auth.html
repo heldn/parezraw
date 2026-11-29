@@ -1,0 +1,62 @@
+{{define "content"}}
+<section class="panel auth-card">
+  <h1 class="section-title" style="margin-bottom: 1rem;">
+    {{if eq .Mode "register"}}{{.T "auth.register_title"}}{{else}}{{.T "auth.login_title"}}{{end}}
+  </h1>
+
+  {{if .Error}}
+    <div class="alert alert-danger">{{.Error}}</div>
+  {{end}}
+
+  {{if eq .Mode "register"}}
+    <form class="form-stack" method="post" action="{{.LocalePrefix}}/register">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+      <div class="field-group">
+        <label class="field-label" for="reg-username">{{.T "auth.username"}}</label>
+        <input id="reg-username" class="field-input" type="text" name="username" value="{{.Username}}" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg-display">{{.T "auth.display_name"}}</label>
+        <input id="reg-display" class="field-input" type="text" name="display_name" value="{{.DisplayName}}" maxlength="80">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg-email">{{.T "auth.email"}}</label>
+        <input id="reg-email" class="field-input" type="email" name="email" value="{{.Email}}" required>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="reg-password">{{.T "auth.password"}}</label>
+        <input id="reg-password" class="field-input" type="password" name="password" required minlength="8">
+      </div>
+
+      <button type="submit" class="btn btn-primary">{{.T "auth.register_button"}}</button>
+    </form>
+    <p class="work-card-sub" style="margin-top: 1rem;">
+      <a href="{{.LocalePrefix}}/login" style="color: var(--accent);">{{.T "auth.have_account"}}</a>
+    </p>
+  {{else}}
+    <form class="form-stack" method="post" action="{{.LocalePrefix}}/login">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
+
+      <div class="field-group">
+        <label class="field-label" for="login-ident">{{.T "auth.email"}} / {{.T "auth.username"}}</label>
+        <input id="login-ident" class="field-input" type="text" name="email_or_username" value="{{.Username}}" required>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="login-password">{{.T "auth.password"}}</label>
+        <input id="login-password" class="field-input" type="password" name="password" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary">{{.T "auth.login_button"}}</button>
+    </form>
+    <p class="work-card-sub" style="margin-top: 1rem;">
+      <a href="{{.LocalePrefix}}/register" style="color: var(--accent);">{{.T "auth.no_account"}}</a>
+    </p>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,214 @@
+{{define "content"}}
+<section class="panel">
+  <h1 class="section-title" style="margin-bottom: 0.45rem;">
+    {{if .EditingSlug}}{{.T "submit.edit_title"}}{{else}}{{.T "submit.title"}}{{end}}
+  </h1>
+
+  {{if .User}}
+    <p class="alert alert-info" style="margin-top: 0.75rem;">{{.T "submit.helper_credit_note"}}</p>
+  {{else}}
+    <p class="work-card-sub" style="margin-top: 0;">{{.T "submit.subtitle"}}</p>
+  {{end}}
+
+  {{if .EditingSlug}}
+    <div class="alert alert-info">{{.T "submit.editing_work"}} <strong>{{.EditingTitle}}</strong></div>
+  {{end}}
+
+  {{if .Submitted}}
+    <div class="alert alert-success">
+      <p style="margin: 0 0 0.65rem;">{{.T "submit.success"}}</p>
+      <div class="filter-group">
+        <a class="btn btn-primary btn-sm" href="{{.LocalePrefix}}/submit">{{.T "submit.submit_another"}}</a>
+        <a class="btn btn-secondary btn-sm" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}">{{.T "nav.home"}}</a>
+      </div>
+    </div>
+  {{end}}
+
+  {{if .Error}}
+    <div class="alert alert-danger">{{.Error}}</div>
+  {{end}}
+</section>
+
+
+<form id="submit-form" class="form-stack" {{if .Error}}data-has-error{{end}} method="post" action="{{.LocalePrefix}}/submit" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <input type="hidden" name="target_work_id" value="{{.Form.TargetWorkID}}">
+  <input type="hidden" name="external_source" value="{{.Form.ExternalSource}}">
+  <input type="hidden" name="external_id" value="{{.Form.ExternalID}}">
+
+  <div class="hp-field" aria-hidden="true">
+    <label>Website
+      <input type="text" name="hp_website" value="" tabindex="-1" autocomplete="off">
+    </label>
+  </div>
+
+  <div class="stepper" data-stepper hidden data-counter="{{.T "submit.step_counter"}}">
+    <div class="stepper-bar"><span data-stepper-fill></span></div>
+    <ol class="stepper-steps">
+      <li data-stepper-item="0">{{.T "submit.step_find"}}</li>
+      <li data-stepper-item="1">{{.T "submit.step_details"}}</li>
+      <li data-stepper-item="2">{{.T "submit.step_ratings"}}</li>
+    </ol>
+    <p class="work-card-sub stepper-count" data-stepper-count></p>
+  </div>
+
+  <section class="panel" data-step="0" data-next="{{.T "submit.next"}}" data-back="{{.T "submit.back"}}">
+    <h2 class="panel-title">1. {{.T "submit.step_find"}}</h2>
+    <div class="form-grid-2">
+      <div class="field-group">
+        <label class="field-label" for="sub-media-type">{{.T "submit.media_type"}}</label>
+        <select id="sub-media-type" class="field-select" name="media_type" required>
+          {{range .MediaTypes}}
+            <option value="{{.Value}}" {{if eq $.Form.MediaType .Value}}selected{{end}}>{{.Label}}</option>
+          {{end}}
+        </select>
+      </div>
+    </div>
+    {{if and (not .EditingSlug) (not .Form.TargetWorkID)}}
+    <h3 class="panel-title" style="margin-top: 1rem;">{{.T "submit.lookup_heading"}}</h3>
+  <div class="search-form">
+    <input
+      class="search-input"
+      type="search"
+      placeholder="{{.T "submit.lookup_placeholder"}}"
+      data-lookup-query
+    >
+    <button type="button" class="btn btn-secondary" data-lookup-btn>{{.T "submit.lookup_button"}}</button>
+  </div>
+  <div
+    class="work-card-sub"
+    style="margin-top: 0.5rem;"
+    data-lookup-status
+    data-empty-text="{{.T "submit.lookup_empty"}}"
+    data-error-text="{{.T "submit.lookup_error"}}"
+  ></div>
+  <div class="lookup-results" data-lookup-results></div>
+    {{end}}
+  </section>
+
+  <section class="panel" data-step="1">
+    <p class="alert alert-success" data-filled-note data-template="{{.T "submit.filled_from"}}" hidden></p>
+    <h2 class="panel-title">2. {{.T "submit.step_details"}}</h2>
+    <div class="form-grid-2">
+
+      <div class="field-group">
+        <label class="field-label" for="sub-year">{{.T "submit.release_year"}}</label>
+        <input id="sub-year" class="field-input" type="number" name="release_year" min="1800" max="2100" value="{{if .Form.ReleaseYear}}{{.Form.ReleaseYear}}{{end}}">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="sub-length">{{.T "submit.length_label"}}</label>
+        <input id="sub-length" class="field-input" type="text" name="length_label" value="{{.Form.LengthLabel}}">
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="sub-genres">{{.T "submit.genres"}}</label>
+        <input id="sub-genres" class="field-input" type="text" name="genres" value="{{.Form.Genres}}">
+      </div>
+    </div>
+
+    <div class="form-grid-2" style="margin-top: 0.9rem;">
+      <div class="field-group">
+        <label class="field-label" for="sub-title-ckb">{{.T "submit.title_ckb"}}</label>
+        <input id="sub-title-ckb" class="field-input" type="text" name="title_ckb" value="{{.Form.TitleCKB}}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-title-kmr">{{.T "submit.title_kmr"}}</label>
+        <input id="sub-title-kmr" class="field-input" type="text" name="title_kmr" value="{{.Form.TitleKMR}}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-title-en">{{.T "submit.title_en"}}</label>
+        <input id="sub-title-en" class="field-input" type="text" name="title_en" value="{{.Form.TitleEN}}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-title-ar">{{.T "submit.title_ar"}}</label>
+        <input id="sub-title-ar" class="field-input" type="text" name="title_ar" value="{{.Form.TitleAR}}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-title-ja">{{.T "submit.title_ja"}}</label>
+        <input id="sub-title-ja" class="field-input" type="text" name="title_ja" value="{{.Form.TitleJA}}">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-title-romaji">{{.T "submit.title_romaji"}}</label>
+        <input id="sub-title-romaji" class="field-input" type="text" name="title_romaji" value="{{.Form.TitleRomaji}}">
+      </div>
+    </div>
+
+    <div class="field-group" style="margin-top: 0.9rem;">
+      <label class="field-label" for="sub-aliases">{{.T "submit.aliases"}}</label>
+      <input id="sub-aliases" class="field-input" type="text" name="aliases" value="{{.Form.Aliases}}">
+    </div>
+
+    <div class="form-stack" style="margin-top: 0.9rem;">
+      <div class="field-group">
+        <label class="field-label" for="sub-synopsis-en">{{.T "submit.synopsis_en"}}</label>
+        <textarea id="sub-synopsis-en" class="field-textarea" name="synopsis_en" rows="3">{{.Form.SynopsisEN}}</textarea>
+      </div>
+
+      <div class="field-group">
+        <div class="section-head" style="margin: 0;">
+          <label class="field-label" for="sub-synopsis-ckb">{{.T "submit.synopsis_ckb"}}</label>
+          {{if .HasTranslate}}
+            <button type="button" class="btn btn-secondary btn-sm" data-translate-btn>{{.T "submit.auto_translate"}}</button>
+          {{end}}
+        </div>
+        <textarea id="sub-synopsis-ckb" class="field-textarea" name="synopsis_ckb" rows="3">{{.Form.SynopsisCKB}}</textarea>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="sub-synopsis-ar">{{.T "submit.synopsis_ar"}}</label>
+        <textarea id="sub-synopsis-ar" class="field-textarea" name="synopsis_ar" rows="2">{{.Form.SynopsisAR}}</textarea>
+      </div>
+    </div>
+
+    <div class="form-grid-2" style="margin-top: 0.9rem; align-items: start;">
+      <div class="field-group">
+        <label class="field-label" for="sub-poster-file">{{.T "submit.poster_upload"}}</label>
+        <input id="sub-poster-file" class="field-input" type="file" name="poster_file" accept="image/jpeg,image/png,image/webp" data-max-error="{{.T "submit.poster_upload"}}">
+        <div class="work-card-sub" style="color: var(--lvl-3);" data-poster-error hidden></div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="sub-poster-url">{{.T "submit.poster_url"}}</label>
+        <input id="sub-poster-url" class="field-input" type="url" name="poster_url" value="{{.Form.PosterURL}}">
+      </div>
+    </div>
+    <img class="lookup-thumb" style="margin-top: 0.75rem; width: 5.5rem; height: 8rem;" data-poster-preview {{if not .Form.PosterURL}}hidden{{else}}src="{{.Form.PosterURL}}"{{end}} alt="">
+    <p class="alert alert-warning" data-title-error hidden>{{.T "submit.error_title_required"}}</p>
+  </section>
+
+  <section class="panel" data-step="2">
+    <h2 class="panel-title">3. {{.T "submit.flags_heading"}}</h2>
+    <p class="work-card-sub" style="margin-top: -0.3rem;">{{.T "submit.flags_required_hint"}}</p>
+    <div class="form-stack">
+      {{range .FlagFields}}
+        <div class="flag-input-row" {{if eq .Category "games"}}data-games-only{{end}} {{if .Hidden}}hidden{{end}}>
+          <div>
+            <strong>{{.Label}}</strong>
+            {{if .Description}}<div class="work-card-sub">{{.Description}}</div>{{end}}
+          </div>
+          <div class="level-pills">
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="0" {{if and .Set (eq .Level 0)}}checked{{end}} required {{if .Hidden}}disabled{{end}}><span>0</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="1" {{if and .Set (eq .Level 1)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>1</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="2" {{if and .Set (eq .Level 2)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>2</span></label>
+            <label class="level-radio"><input type="radio" name="flag_{{.Key}}" value="3" {{if and .Set (eq .Level 3)}}checked{{end}} {{if .Hidden}}disabled{{end}}><span>3</span></label>
+          </div>
+          <input class="field-input" type="text" name="note_{{.Key}}" value="{{.Note}}" maxlength="240" placeholder="{{$.T "submit.note_placeholder"}}" {{if .Hidden}}disabled{{end}}>
+        </div>
+      {{end}}
+    </div>
+
+    <h3 class="panel-title" style="margin-top: 1.4rem;">{{.T "submit.exceptions_heading"}}</h3>
+    <div class="filter-group">
+      {{range .ExceptionFields}}
+        <label class="toggle-label chip">
+          <input type="checkbox" name="exception_{{.Key}}" value="1" {{if .Checked}}checked{{end}}>
+          <span>{{.Label}}</span>
+        </label>
+      {{end}}
+    </div>
+    <div class="step-submit">
+      <button type="submit" class="btn btn-primary">{{.T "submit.submit_button"}}</button>
+    </div>
+  </section>
+</form>
+{{end}}

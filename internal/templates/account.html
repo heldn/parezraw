@@ -1,0 +1,64 @@
+{{define "content"}}
+<section class="panel auth-card">
+  <h1 class="section-title" style="margin-bottom: 1rem;">{{.T "account.title"}}</h1>
+
+  {{if .Success}}
+    <div class="alert alert-success">{{.Success}}</div>
+  {{end}}
+  {{if .Error}}
+    <div class="alert alert-danger">{{.Error}}</div>
+  {{end}}
+
+  <h2 class="panel-title">{{.T "account.change_password"}}</h2>
+  <form class="form-stack" method="post" action="{{.BasePath}}/account/password">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+    <div class="field-group">
+      <label class="field-label" for="acc-old">{{.T "account.old_password"}}</label>
+      <input id="acc-old" class="field-input" type="password" name="old_password" required autocomplete="current-password">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label" for="acc-new">{{.T "account.new_password"}}</label>
+      <input id="acc-new" class="field-input" type="password" name="new_password" required minlength="8" autocomplete="new-password">
+    </div>
+
+    <div class="field-group">
+      <label class="field-label" for="acc-confirm">{{.T "account.confirm_password"}}</label>
+      <input id="acc-confirm" class="field-input" type="password" name="confirm_password" required minlength="8" autocomplete="new-password">
+    </div>
+
+    <button type="submit" class="btn btn-primary">{{.T "account.submit"}}</button>
+  </form>
+</section>
+
+<section class="panel" style="max-width: 760px; margin: 1.5rem auto 0;">
+  <h2 class="panel-title">{{.T "account.my_submissions"}}</h2>
+  {{if .MySubmissions}}
+    <div class="form-stack">
+      {{range .MySubmissions}}
+      <div class="admin-item" style="display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; justify-content: space-between; padding: 0.8rem 0; border-bottom: 1px solid var(--border-subtle);">
+        <div>
+          <strong>{{if .Title}}{{.Title}}{{else}}—{{end}}</strong>
+          <div class="work-card-sub">{{.MediaType}} · <span dir="ltr">{{.Date}}</span>{{if .IsEdit}} · {{$.T "account.sub_edit"}}{{end}}</div>
+          {{if .AdminNote}}<div class="work-card-sub">{{$.T "account.admin_note"}}: {{.AdminNote}}</div>{{end}}
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          {{if eq .Status "approved"}}<span class="badge level-0">{{$.T "account.status.approved"}}</span>
+          {{else if eq .Status "rejected"}}<span class="badge level-3">{{$.T "account.status.rejected"}}</span>
+          {{else}}<span class="badge level-1">{{$.T "account.status.pending"}}</span>{{end}}
+          {{if .SearchURL}}<a class="btn btn-secondary btn-sm" href="{{.SearchURL}}">{{$.T "account.view"}}</a>{{end}}
+        </div>
+      </div>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="empty-state">
+      <p>{{.T "account.no_submissions"}}</p>
+    </div>
+  {{end}}
+  <div class="admin-actions" style="margin-top: 1rem;">
+    <a class="btn btn-primary" href="{{.LocalePrefix}}/submit">{{.T "nav.submit"}}</a>
+  </div>
+</section>
+{{end}}

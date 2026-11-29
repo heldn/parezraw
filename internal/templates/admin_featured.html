@@ -1,0 +1,46 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <h1 class="section-title">{{.T "admin.section.featured"}}</h1>
+    {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+
+    <section class="panel">
+      <h2 class="panel-title">{{.T "admin.featured"}}</h2>
+      <form method="post" action="{{.BasePath}}/admin/featured">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <div class="admin-fields">
+          <div class="admin-field admin-field-wide" data-work-picker data-level-note="{{.T "admin.picker_too_high"}}" data-empty="{{.T "admin.picker_empty"}}">
+            <label class="field-label" for="feat-search">{{.T "admin.picker_label"}}</label>
+            <input id="feat-search" class="field-input" type="search" autocomplete="off" placeholder="{{.T "admin.picker_placeholder"}}" data-picker-input>
+            <div class="picker-results" data-picker-results></div>
+            <p class="work-card-sub picker-chosen" data-picker-chosen hidden></p>
+          </div>
+          <label class="admin-field"><span class="field-label">{{.T "admin.field.work_id"}}</span>
+            <input class="field-input" type="number" name="work_id" required data-picker-id></label>
+          <label class="toggle-label chip admin-featured-toggle"><input type="checkbox" name="is_featured" value="1"> {{.T "admin.is_featured"}}</label>
+          <label class="admin-field"><span class="field-label">{{.T "admin.featured_order"}}</span>
+            <input class="field-input" type="number" name="featured_order" value="0"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{.T "admin.kurdolphin_url"}}</span>
+            <input class="field-input" name="kurdolphin_url"></label>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">{{.T "admin.save"}}</button>
+        </div>
+      </form>
+    </section>
+
+    <h2 class="section-title">{{.T "admin.featured_list"}}</h2>
+    {{if not .Featured}}<p class="empty-state">{{.T "admin.featured_empty"}}</p>{{end}}
+    {{range .Featured}}
+    <section class="panel admin-item">
+      <header class="admin-item-head">
+        <h2 class="panel-title">{{.TitleCKB}}{{if .TitleEN}} ({{.TitleEN}}){{end}}</h2>
+        <span class="badge {{levelClass .MaxLevel}}">#{{.ID}} • {{$.T "admin.field.max_level"}} {{.MaxLevel}}</span>
+      </header>
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}

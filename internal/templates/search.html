@@ -1,0 +1,68 @@
+{{define "content"}}
+<section class="panel">
+  <h1 class="section-title" style="margin-bottom: 1rem;">{{.T "search.title"}}</h1>
+
+  <div class="search-box-wrap" style="max-width: 100%;">
+    <form class="search-form" method="get" action="{{.LocalePrefix}}/search">
+      <label class="sr-only" for="search-page-input">{{.T "search.title"}}</label>
+      <input
+        id="search-page-input"
+        class="search-input"
+        type="search"
+        name="q"
+        value="{{.Query}}"
+        placeholder="{{.T "search.placeholder"}}"
+        autocomplete="off"
+        data-live-search
+      >
+      <select class="field-select" name="type" aria-label="{{.T "search.filter_type"}}">
+        <option value="">{{.T "home.all_types"}}</option>
+        {{range .MediaTypes}}
+          <option value="{{.Value}}" {{if eq $.MediaType .Value}}selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
+      <label class="toggle-label">
+        <input type="checkbox" name="strict" value="1" {{if .StrictClean}}checked{{end}}>
+        <span>{{.T "home.strict_clean"}}</span>
+      </label>
+      <button type="submit" class="btn btn-primary">{{.T "search.submit"}}</button>
+    </form>
+    <div class="live-dropdown" data-live-dropdown role="region" aria-live="polite"></div>
+  </div>
+</section>
+
+{{if .HasQuery}}
+  <div class="alert alert-warning">{{.T "search.warning_banner"}}</div>
+  <div class="section-head">
+    <h2 class="section-title">{{.T "search.results_for"}} “{{.Query}}”</h2>
+  </div>
+{{else}}
+  <div class="alert alert-info">{{.T "search.safe_browse_note"}}</div>
+{{end}}
+
+{{if .Works}}
+  <div class="works-grid">
+    {{range .Works}}
+      {{template "work_card" .}}
+    {{end}}
+  </div>
+{{else}}
+  <div class="empty-state">
+    <p>{{.T "search.no_results"}}</p>
+    {{if .Query}}<p class="work-card-sub">{{.T "search.submit_invite"}}</p>
+    <a class="btn btn-primary" href="{{.LocalePrefix}}/submit?title={{.Query}}">{{.T "search.submit_cta"}}</a>{{end}}
+  </div>
+{{end}}
+
+{{if or .HasPrev .HasNext}}
+  <nav class="pagination" aria-label="Pagination">
+    {{if .HasPrev}}
+      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .StrictClean}}&strict=1{{end}}&page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
+    {{end}}
+    <span>{{.T "pagination.page"}} {{.Page}}</span>
+    {{if .HasNext}}
+      <a class="btn btn-secondary btn-sm" href="{{.LocalePrefix}}/search?q={{.Query}}&type={{.MediaType}}{{if .StrictClean}}&strict=1{{end}}&page={{.NextPage}}">{{.T "pagination.next"}}</a>
+    {{end}}
+  </nav>
+{{end}}
+{{end}}

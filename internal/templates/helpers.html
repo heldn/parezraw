@@ -1,0 +1,40 @@
+{{define "content"}}
+<section class="panel">
+  <h1 class="section-title" style="margin-bottom: 0.4rem;">{{.T "helpers.title"}}</h1>
+  <p class="work-card-sub" style="margin: 0;">{{.T "helpers.subtitle"}}</p>
+</section>
+
+<section class="panel">
+  {{if .Helpers}}
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{.T "helpers.rank"}}</th>
+          <th>{{.T "helpers.helper"}}</th>
+          <th>{{.T "helpers.approved_count"}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range $i, $h := .Helpers}}
+          <tr>
+            <td><strong>#{{add $i 1}}</strong></td>
+            <td>
+              <a href="{{$.LocalePrefix}}/helpers/{{$h.Username}}" style="color: var(--accent); font-weight: 600;">
+                {{if $h.DisplayName}}{{$h.DisplayName}}{{else}}{{$h.Username}}{{end}}
+              </a>
+              <span class="work-card-sub">@{{$h.Username}}</span>
+            </td>
+            <td><span class="badge level-0">{{$h.ApprovedCount}}</span></td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  {{else}}
+    <div class="empty-state">
+      <p>{{.T "helpers.no_contributions"}}</p>
+      <p class="work-card-sub">{{.T "helpers.empty_invite"}}</p>
+      <a class="btn btn-primary" href="{{if .User}}{{.LocalePrefix}}/submit{{else}}{{.LocalePrefix}}/register{{end}}">{{if .User}}{{.T "nav.submit"}}{{else}}{{.T "helpers.become_cta"}}{{end}}</a>
+    </div>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,32 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <h1 class="section-title">{{.T "admin.list.title"}}</h1>
+
+    {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+
+    {{if not .Queue}}
+      <p class="empty-state">{{.T "admin.queue_empty"}}</p>
+    {{end}}
+    {{range .Queue}}
+    <article class="admin-sub-card">
+      <div class="admin-sub-info">
+        <h3 class="admin-sub-title">
+          {{if .Submission.Payload.TitleCKB}}{{.Submission.Payload.TitleCKB}}{{else if .Submission.Payload.TitleEN}}{{.Submission.Payload.TitleEN}}{{else}}{{.Submission.Payload.TitleKMR}}{{end}}
+        </h3>
+        <p class="work-card-sub">
+          {{.Submission.Payload.MediaType}}
+          {{if .HasTarget}}• {{$.T "admin.edit_of"}} #{{.Submission.Payload.TargetWorkID}}{{end}}
+          {{if .Submission.SubmitterName}}• {{.Submission.SubmitterName}}{{end}}
+          {{if .Submission.Payload.PosterURL}}• poster ✓{{end}}
+        </p>
+      </div>
+      <span class="badge {{levelClass .MaxLevel}}">{{.MaxLevel}}</span>
+      <a class="btn btn-primary btn-sm" href="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}">{{$.T "admin.list.review"}}</a>
+    </article>
+    {{end}}
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,38 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <h1 class="section-title">{{.T "admin.dashboard.title"}}</h1>
+
+    <div class="admin-stat-grid">
+      <a class="admin-stat" href="{{.BasePath}}/admin/submissions">
+        <span class="admin-stat-num">{{.Counts.PendingSubmissions}}</span>
+        <span class="admin-stat-label">{{.T "admin.dashboard.pending_submissions"}}</span>
+      </a>
+      <a class="admin-stat" href="{{.BasePath}}/admin/reports">
+        <span class="admin-stat-num">{{.Counts.PendingReports}}</span>
+        <span class="admin-stat-label">{{.T "admin.dashboard.pending_reports"}}</span>
+      </a>
+      <a class="admin-stat" href="{{.BasePath}}/admin/featured">
+        <span class="admin-stat-num">{{.Counts.Featured}}</span>
+        <span class="admin-stat-label">{{.T "admin.dashboard.featured_works"}}</span>
+      </a>
+    </div>
+
+    <div class="admin-section-grid">
+      {{range .Nav}}
+        {{if ne .Key "dashboard"}}
+          <a class="admin-sec-card" href="{{$.BasePath}}{{.Href}}">
+            <span class="admin-sec-icon">{{.Icon}}</span>
+            <span class="admin-sec-text">
+              <span class="admin-nav-label">{{$.T .LabelKey}}</span>
+              {{if .DescKey}}<span class="admin-nav-desc">{{$.T .DescKey}}</span>{{end}}
+            </span>
+            <span class="admin-sec-arrow">←</span>
+          </a>
+        {{end}}
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

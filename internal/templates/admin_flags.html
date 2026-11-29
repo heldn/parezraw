@@ -1,0 +1,93 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <h1 class="section-title">{{.T "admin.section.flags"}}</h1>
+    {{if .OKMsg}}<div class="alert alert-success">{{.OKMsg}}</div>{{end}}
+    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+
+    <section class="panel">
+      <h2 class="panel-title">{{.T "admin.flag_new"}}</h2>
+      <form method="post" action="{{.BasePath}}/admin/flags">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <div class="admin-fields">
+          <label class="admin-field"><span class="field-label">{{.T "admin.field.key"}}</span>
+            <input class="field-input" name="key" dir="ltr" pattern="[a-z0-9_]+" required>
+            <small class="admin-small">{{.T "admin.flag_key_hint"}}</small></label>
+          <label class="admin-field"><span class="field-label">{{.T "admin.field.category"}}</span>
+            <select class="field-select" name="category">
+              <option value="creedal">{{.T "admin.category.creedal"}}</option>
+              <option value="moral">{{.T "admin.category.moral"}}</option>
+              <option value="games">{{.T "admin.category.games"}}</option>
+              <option value="exception">{{.T "admin.category.exception"}}</option>
+            </select></label>
+          <label class="admin-field"><span class="field-label">{{.T "admin.field.sort_order"}}</span>
+            <input class="field-input" type="number" name="sort_order" value="0"></label>
+          <label class="toggle-label chip admin-featured-toggle"><input type="checkbox" name="active" value="1" checked> {{.T "admin.field.active"}}</label>
+        </div>
+        <div class="admin-fields" style="margin-top: 0.8rem;">
+          {{range .Locales}}
+          <label class="admin-field"><span class="field-label">{{$.T "admin.field.label"}} · {{.Label}}</span>
+            <input class="field-input" name="labels_{{.Code}}" dir="{{.Dir}}"></label>
+          {{end}}
+        </div>
+        <div class="admin-fields" style="margin-top: 0.8rem;">
+          {{range .Locales}}
+          <label class="admin-field"><span class="field-label">{{$.T "admin.field.description"}} · {{.Label}}</span>
+            <input class="field-input" name="descriptions_{{.Code}}" dir="{{.Dir}}"></label>
+          {{end}}
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">{{.T "admin.save"}}</button>
+        </div>
+      </form>
+    </section>
+
+    <h2 class="section-title">{{.T "admin.flags_list"}}</h2>
+    {{range .Flags}}{{$f := .}}
+    <section class="panel admin-item">
+      <header class="admin-item-head">
+        <h2 class="panel-title">{{with index $f.Labels $.Lang}}{{.}}{{else}}{{with index $f.Labels "ckb"}}{{.}}{{else}}{{$f.Key}}{{end}}{{end}}
+          <small class="admin-small">· {{$.T (printf "admin.category.%s" $f.Category)}} · <span dir="ltr">{{$f.Key}}</span></small></h2>
+        {{if $f.Active}}<span class="badge level-0">{{$.T "admin.field.active"}}</span>{{else}}<span class="badge badge-media">{{$.T "admin.field.inactive"}}</span>{{end}}
+      </header>
+      <p class="work-card-sub">{{$.T "admin.field.sort_order"}}: {{$f.SortOrder}}</p>
+      <details class="admin-flag-edit">
+        <summary class="btn btn-secondary btn-sm">{{$.T "admin.flag_edit"}}</summary>
+        <form method="post" action="{{$.BasePath}}/admin/flags" style="margin-top: 0.9rem;">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+          <input type="hidden" name="key" value="{{$f.Key}}">
+          <div class="admin-fields">
+            <label class="admin-field"><span class="field-label">{{$.T "admin.field.category"}}</span>
+              <select class="field-select" name="category">
+                <option value="creedal" {{if eq $f.Category "creedal"}}selected{{end}}>{{$.T "admin.category.creedal"}}</option>
+                <option value="moral" {{if eq $f.Category "moral"}}selected{{end}}>{{$.T "admin.category.moral"}}</option>
+                <option value="games" {{if eq $f.Category "games"}}selected{{end}}>{{$.T "admin.category.games"}}</option>
+                <option value="exception" {{if eq $f.Category "exception"}}selected{{end}}>{{$.T "admin.category.exception"}}</option>
+              </select></label>
+            <label class="admin-field"><span class="field-label">{{$.T "admin.field.sort_order"}}</span>
+              <input class="field-input" type="number" name="sort_order" value="{{$f.SortOrder}}"></label>
+            <label class="toggle-label chip admin-featured-toggle"><input type="checkbox" name="active" value="1" {{if $f.Active}}checked{{end}}> {{$.T "admin.field.active"}}</label>
+          </div>
+          <div class="admin-fields" style="margin-top: 0.8rem;">
+            {{range $.Locales}}
+            <label class="admin-field"><span class="field-label">{{$.T "admin.field.label"}} · {{.Label}}</span>
+              <input class="field-input" name="labels_{{.Code}}" dir="{{.Dir}}" value="{{index $f.Labels .Code}}"></label>
+            {{end}}
+          </div>
+          <div class="admin-fields" style="margin-top: 0.8rem;">
+            {{range $.Locales}}
+            <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "admin.field.description"}} · {{.Label}}</span>
+              <textarea class="field-input" name="descriptions_{{.Code}}" dir="{{.Dir}}" rows="2">{{index $f.Descriptions .Code}}</textarea></label>
+            {{end}}
+          </div>
+          <div class="admin-actions">
+            <button type="submit" class="btn btn-primary">{{$.T "admin.save"}}</button>
+          </div>
+        </form>
+      </details>
+    </section>
+    {{end}}
+  </div>
+</div>
+{{end}}

@@ -1,0 +1,7 @@
+{{define "content"}}
+<section class="panel empty-state">
+  <h1 class="section-title" style="margin-bottom: 0.75rem;">{{.StatusCode}}</h1>
+  <p style="margin: 0 0 1.25rem;">{{.Message}}</p>
+  <a class="btn btn-primary" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}">{{.T "nav.home"}}</a>
+</section>
+{{end}}

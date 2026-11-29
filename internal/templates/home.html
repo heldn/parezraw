@@ -1,0 +1,131 @@
+{{define "content"}}
+<section class="hero">
+  <h1 class="hero-title">{{.T "home.hero_title"}}</h1>
+  <p class="hero-subtitle">{{.T "home.hero_subtitle"}}</p>
+
+  <div class="search-box-wrap">
+    <form class="search-form" method="get" action="{{.LocalePrefix}}/search">
+      <label class="sr-only" for="home-search-input">{{.T "nav.search"}}</label>
+      <input
+        id="home-search-input"
+        class="search-input"
+        type="search"
+        name="q"
+        placeholder="{{.T "home.search_placeholder"}}"
+        autocomplete="off"
+        data-live-search
+      >
+      <button type="submit" class="btn btn-primary">{{.T "home.search_button"}}</button>
+    </form>
+    <div class="live-dropdown" data-live-dropdown role="region" aria-live="polite"></div>
+  </div>
+</section>
+
+{{if .BannerText}}
+  <div class="promo-banner">
+    <div>
+      <strong>{{.T "home.kurdolphin_badge"}}:</strong>
+      <span>{{.BannerText}}</span>
+    </div>
+    {{if .BannerURL}}
+      <a class="btn btn-kurdolphin btn-sm" href="{{safeHref .BannerURL}}" target="_blank" rel="noopener noreferrer">{{.T "home.kurdolphin_watch"}}</a>
+    {{end}}
+  </div>
+{{end}}
+
+{{if .Featured}}
+  <section aria-labelledby="featured-heading">
+    <div class="section-head">
+      <h2 id="featured-heading" class="section-title">{{.T "home.featured_title"}}</h2>
+    </div>
+    <div class="works-grid">
+      {{range .Featured}}
+        {{template "work_card" .}}
+      {{end}}
+    </div>
+  </section>
+{{end}}
+
+<section aria-labelledby="browse-heading">
+  <div class="section-head">
+    <h2 id="browse-heading" class="section-title">{{.T "home.browse_title"}}</h2>
+  </div>
+
+  {{$home := "/"}}{{if .LocalePrefix}}{{$home = .LocalePrefix}}{{end}}
+  <div class="filter-toggle-row">
+    <button type="button" class="btn btn-secondary filter-open" data-filter-open aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      {{.T "home.filters"}}
+    </button>
+    {{if .MediaType}}{{range .MediaTypes}}{{if eq .Value $.MediaType}}<a class="chip active filter-chip" href="{{$home}}?{{if $.StrictClean}}strict=1&{{end}}{{if $.Exception}}exception={{$.Exception}}{{end}}" aria-label="{{$.T "home.remove_filter"}}: {{.Label}}">{{.Label}} ✕</a>{{end}}{{end}}{{end}}
+    {{if .Exception}}{{range .Exceptions}}{{if eq .Key $.Exception}}<a class="chip active filter-chip" href="{{$home}}?{{if $.MediaType}}type={{$.MediaType}}&{{end}}{{if $.StrictClean}}strict=1{{end}}" aria-label="{{$.T "home.remove_filter"}}: {{.Label}}">✓ {{.Label}} ✕</a>{{end}}{{end}}{{end}}
+    {{if .StrictClean}}<a class="chip active filter-chip" href="{{$home}}?{{if .MediaType}}type={{.MediaType}}&{{end}}{{if .Exception}}exception={{.Exception}}{{end}}" aria-label="{{.T "home.remove_filter"}}: {{.T "home.strict_clean"}}">{{.T "home.strict_clean"}} ✕</a>{{end}}
+  </div>
+  <div class="sheet-backdrop" data-filter-backdrop hidden></div>
+
+  <form class="filter-bar" method="get" action="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}" data-filter-sheet>
+    <div class="sheet-head">
+      <strong>{{.T "home.filters"}}</strong>
+      <button type="button" class="btn btn-secondary btn-sm" data-filter-close aria-label="{{.T "home.close"}}">✕</button>
+    </div>
+    <div class="filter-group">
+      <a class="chip {{if eq .MediaType ""}}active{{end}}" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}?strict={{if .StrictClean}}1{{end}}&exception={{.Exception}}">{{.T "home.all_types"}}</a>
+      {{range .MediaTypes}}
+        <a class="chip {{if eq $.MediaType .Value}}active{{end}}" href="{{if $.LocalePrefix}}{{$.LocalePrefix}}{{else}}/{{end}}?type={{.Value}}{{if $.StrictClean}}&strict=1{{end}}{{if $.Exception}}&exception={{$.Exception}}{{end}}">{{.Label}}</a>
+      {{end}}
+      <input type="hidden" name="type" value="{{.MediaType}}">
+    </div>
+
+    <div class="filter-group">
+      <label class="sr-only" for="home-exception-filter">{{.T "search.filter_exception"}}</label>
+      <select id="home-exception-filter" class="field-select" name="exception" data-auto-submit>
+        <option value="">{{.T "search.all_exceptions"}}</option>
+        {{range .Exceptions}}
+          <option value="{{.Key}}" {{if eq $.Exception .Key}}selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
+
+      <label class="toggle-label" title="{{.T "home.strict_clean_hint"}}">
+        <input type="checkbox" name="strict" value="1" {{if .StrictClean}}checked{{end}} data-auto-submit>
+        <span>{{.T "home.strict_clean"}}</span>
+      </label>
+
+      <button type="submit" class="btn btn-secondary btn-sm">{{.T "search.submit"}}</button>
+    </div>
+  </form>
+
+  {{if .Works}}
+    <div class="works-grid">
+      {{range .Works}}
+        {{template "work_card" .}}
+      {{end}}
+    </div>
+  {{else}}
+    {{if or .MediaType .Exception .StrictClean}}
+    <div class="empty-state">
+      <p>{{.T "home.empty_results"}}</p>
+      <p class="work-card-sub">{{.T "home.empty_filters_hint"}}</p>
+      <a class="btn btn-secondary" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}">{{.T "home.clear_filters"}}</a>
+      <a class="btn btn-primary" href="{{.LocalePrefix}}/submit">{{.T "nav.submit"}}</a>
+    </div>
+    {{else}}
+    <div class="empty-state">
+      <p class="work-card-sub">{{.T "home.empty_invite"}}</p>
+      <a class="btn btn-primary" href="{{.LocalePrefix}}/submit">{{.T "nav.submit"}}</a>
+    </div>
+    {{end}}
+  {{end}}
+
+  {{if or .HasPrev .HasNext}}
+    <nav class="pagination" aria-label="Pagination">
+      {{if .HasPrev}}
+        <a class="btn btn-secondary btn-sm" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}?type={{.MediaType}}&exception={{.Exception}}{{if .StrictClean}}&strict=1{{end}}&page={{.PrevPage}}">{{.T "pagination.prev"}}</a>
+      {{end}}
+      <span>{{.T "pagination.page"}} {{.Page}}</span>
+      {{if .HasNext}}
+        <a class="btn btn-secondary btn-sm" href="{{if .LocalePrefix}}{{.LocalePrefix}}{{else}}/{{end}}?type={{.MediaType}}&exception={{.Exception}}{{if .StrictClean}}&strict=1{{end}}&page={{.NextPage}}">{{.T "pagination.next"}}</a>
+      {{end}}
+    </nav>
+  {{end}}
+</section>
+{{end}}

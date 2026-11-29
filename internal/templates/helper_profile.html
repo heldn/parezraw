@@ -1,0 +1,31 @@
+{{define "content"}}
+<section class="panel">
+  <div class="section-head" style="margin-top: 0;">
+    <div>
+      <h1 class="section-title" style="margin-bottom: 0.25rem;">
+        {{if .Helper.DisplayName}}{{.Helper.DisplayName}}{{else}}{{.Helper.Username}}{{end}}
+      </h1>
+      <div class="work-card-sub">@{{.Helper.Username}}</div>
+    </div>
+    <span class="badge level-0">{{.Helper.ApprovedCount}} {{.T "helpers.approved_count"}}</span>
+  </div>
+  {{if .Helper.Bio}}
+    <p style="margin: 0.65rem 0 0;">{{.Helper.Bio}}</p>
+  {{end}}
+</section>
+
+<section>
+  <div class="section-head">
+    <h2 class="section-title">{{.T "helpers.contributions"}}</h2>
+  </div>
+  {{if .Works}}
+    <div class="works-grid">
+      {{range .Works}}
+        {{template "work_card" .}}
+      {{end}}
+    </div>
+  {{else}}
+    <div class="empty-state">{{.T "helpers.no_contributions"}}</div>
+  {{end}}
+</section>
+{{end}}

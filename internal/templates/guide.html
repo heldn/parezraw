@@ -1,0 +1,54 @@
+{{define "content"}}
+<section class="panel">
+  <h1 class="section-title" style="margin-bottom: 0.4rem;">{{.T "guide.title"}}</h1>
+  <p class="work-card-sub" style="margin: 0;">{{.T "guide.subtitle"}}</p>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">{{.T "guide.levels_heading"}}</h2>
+  <div class="flags-list">
+    {{range .Levels}}
+      <div class="flag-item {{levelClass .Level}}">
+        <div class="flag-item-head">
+          <strong>{{.Short}} — {{.Name}}</strong>
+          <span class="badge {{levelClass .Level}}">{{.Short}}</span>
+        </div>
+        <p class="flag-note">{{.Desc}}</p>
+      </div>
+    {{end}}
+  </div>
+</section>
+
+<section class="panel">
+  <h2 class="panel-title">{{.T "guide.flags_heading"}}</h2>
+  {{range .Categories}}
+    <h3 style="margin: 1rem 0 0.65rem; font-size: 1rem; color: var(--accent);">{{.Title}}</h3>
+    <div class="flags-list">
+      {{range .Items}}
+        <div class="flag-item">
+          <strong>{{.Label}}</strong>
+          {{if .Description}}
+            <p class="flag-note">{{.Description}}</p>
+          {{end}}
+        </div>
+      {{end}}
+    </div>
+  {{end}}
+</section>
+
+{{if .Exceptions}}
+  <section class="panel">
+    <h2 class="panel-title">{{.T "guide.exceptions_heading"}}</h2>
+    <div class="flags-list">
+      {{range .Exceptions}}
+        <div class="flag-item level-0">
+          <strong>✓ {{.Label}}</strong>
+          {{if .Description}}
+            <p class="flag-note">{{.Description}}</p>
+          {{end}}
+        </div>
+      {{end}}
+    </div>
+  </section>
+{{end}}
+{{end}}

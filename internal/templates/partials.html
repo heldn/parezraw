@@ -1,0 +1,60 @@
+{{define "admin_side_nav"}}
+<aside class="admin-side">
+  <nav class="admin-nav" aria-label="Admin sections">
+    {{range .Nav}}
+      <a class="admin-nav-link {{if eq .Key $.Active}}active{{end}}" href="{{$.BasePath}}{{.Href}}">
+        {{.Icon}}
+        <span class="admin-nav-text">
+          <span class="admin-nav-label">{{$.T .LabelKey}}</span>
+          {{if .DescKey}}<span class="admin-nav-desc">{{$.T .DescKey}}</span>{{end}}
+        </span>
+        {{if gt .Count 0}}<span class="admin-nav-count">{{.Count}}</span>{{end}}
+      </a>
+    {{end}}
+  </nav>
+</aside>
+{{end}}
+
+{{define "work_card"}}
+<article class="work-card {{if .WarningBadge}}work-card-warning{{end}}">
+  <a href="{{.URL}}" class="work-poster-wrap">
+    {{if .PosterPath}}
+      <img class="work-poster" src="{{.BasePath}}{{.PosterPath}}" alt="{{.Title}}" loading="lazy">
+    {{else}}
+      <div class="poster-fallback">{{.Title}}</div>
+    {{end}}
+    <div class="poster-badge-top">
+      <span class="badge {{levelClass .MaxLevel}}">{{.LevelShort}}</span>
+    </div>
+    {{if .KurdolphinURL}}
+      <div class="poster-badge-bottom">
+        <span class="badge badge-kurdolphin">{{.MediaLabel}} • Kurdolphin</span>
+      </div>
+    {{end}}
+  </a>
+  <div class="work-card-body">
+    <a href="{{.URL}}">
+      <h3 class="work-card-title">{{.Title}}</h3>
+    </a>
+    {{if .AltTitle}}
+      <div class="work-card-sub">{{.AltTitle}}</div>
+    {{end}}
+    <div class="work-card-sub">
+      {{.MediaLabel}}{{if .ReleaseYear}} • {{.ReleaseYear}}{{end}}{{if .LengthLabel}} • {{.LengthLabel}}{{end}}
+    </div>
+    {{if .Reasons}}
+      <div class="work-card-reasons">
+        {{range .Reasons}}<span class="badge {{levelClass .Level}} badge-reason">{{.Label}}</span>{{end}}
+      </div>
+    {{end}}
+    <div class="work-card-badges">
+      {{if .WarningBadge}}
+        <span class="badge level-3">{{.WarningLabel}}</span>
+      {{end}}
+      {{range .Exceptions}}
+        <span class="badge badge-exception">✓ {{.Label}}</span>
+      {{end}}
+    </div>
+  </div>
+</article>
+{{end}}

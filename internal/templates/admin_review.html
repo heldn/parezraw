@@ -1,0 +1,97 @@
+{{define "content"}}
+<div class="admin-shell">
+  {{template "admin_side_nav" .}}
+  <div class="admin-main">
+    <a class="admin-back-link" href="{{.BasePath}}/admin/submissions">← {{.T "admin.review.back"}}</a>
+    <h1 class="section-title">{{.T "admin.review.title"}} <span class="badge badge-media">#{{.Sub.ID}}</span></h1>
+
+    {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
+    {{if .NotPending}}<div class="alert alert-info">{{.T "admin.review.not_pending"}}</div>{{end}}
+
+    <section class="panel admin-summary">
+      <dl class="meta-list">
+        <div class="meta-row"><dt class="meta-label">{{.T "submit.media_type"}}</dt><dd style="margin:0;">{{.Sub.Payload.MediaType}}</dd></div>
+        {{if .Sub.SubmitterName}}<div class="meta-row"><dt class="meta-label">{{.T "admin.review.submitted_by"}}</dt><dd style="margin:0;">{{.Sub.SubmitterName}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleCKB}}<div class="meta-row"><dt class="meta-label">title_ckb</dt><dd style="margin:0;">{{.Sub.Payload.TitleCKB}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleKMR}}<div class="meta-row"><dt class="meta-label">title_kmr</dt><dd style="margin:0;">{{.Sub.Payload.TitleKMR}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleEN}}<div class="meta-row"><dt class="meta-label">title_en</dt><dd style="margin:0;">{{.Sub.Payload.TitleEN}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleAR}}<div class="meta-row"><dt class="meta-label">title_ar</dt><dd style="margin:0;">{{.Sub.Payload.TitleAR}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleJA}}<div class="meta-row"><dt class="meta-label">title_ja</dt><dd style="margin:0;">{{.Sub.Payload.TitleJA}}</dd></div>{{end}}
+        {{if .Sub.Payload.TitleRomaji}}<div class="meta-row"><dt class="meta-label">title_romaji</dt><dd style="margin:0;">{{.Sub.Payload.TitleRomaji}}</dd></div>{{end}}
+        {{if .Sub.Payload.SynopsisCKB}}<div class="meta-row"><dt class="meta-label">synopsis_ckb</dt><dd style="margin:0;">{{.Sub.Payload.SynopsisCKB}}</dd></div>{{end}}
+        {{if .Sub.Payload.SynopsisEN}}<div class="meta-row"><dt class="meta-label">synopsis_en</dt><dd style="margin:0;">{{.Sub.Payload.SynopsisEN}}</dd></div>{{end}}
+      </dl>
+    </section>
+
+    {{with index .Queue 0}}
+    <form method="post" action="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}/approve" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input type="hidden" name="flags_submitted" value="1">
+
+      <section class="panel">
+        <h2 class="panel-title">{{$.T "admin.review.edit_titles"}}</h2>
+        <div class="admin-fields">
+          <label class="admin-field"><span class="field-label">title_ckb</span>
+            <input class="field-input" name="title_ckb" value="{{.Submission.Payload.TitleCKB}}"></label>
+          <label class="admin-field"><span class="field-label">title_kmr</span>
+            <input class="field-input" name="title_kmr" value="{{.Submission.Payload.TitleKMR}}"></label>
+          <label class="admin-field"><span class="field-label">title_en</span>
+            <input class="field-input" name="title_en" value="{{.Submission.Payload.TitleEN}}"></label>
+          <label class="admin-field"><span class="field-label">title_ar</span>
+            <input class="field-input" name="title_ar" value="{{.Submission.Payload.TitleAR}}"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">synopsis_ckb</span>
+            <input class="field-input" name="synopsis_ckb" value="{{.Submission.Payload.SynopsisCKB}}"></label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">{{$.T "admin.flags"}}</h2>
+        <div class="admin-flag-grid">
+          {{range .FlagFields}}
+          <div class="admin-flag-row">
+            <span class="admin-flag-label" title="{{.Description}}">{{.Label}}</span>
+            <select class="field-select" name="flag_{{.Key}}">
+              <option value="0" {{if eq .Level 0}}selected{{end}}>0</option>
+              <option value="1" {{if eq .Level 1}}selected{{end}}>1</option>
+              <option value="2" {{if eq .Level 2}}selected{{end}}>2</option>
+              <option value="3" {{if eq .Level 3}}selected{{end}}>3</option>
+            </select>
+            <input class="field-input" name="note_{{.Key}}" value="{{.Note}}" placeholder="note">
+          </div>
+          {{end}}
+        </div>
+        <div class="filter-group" style="margin-top: 0.8rem;">
+          {{range .ExceptionFields}}
+          <label class="toggle-label chip"><input type="checkbox" name="exception_{{.Key}}" value="1" {{if .Checked}}checked{{end}}> {{.Label}}</label>
+          {{end}}
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">{{$.T "admin.section.featured"}}</h2>
+        <div class="admin-fields">
+          <label class="toggle-label chip admin-featured-toggle"><input type="hidden" name="is_featured" value="0"><input type="checkbox" name="is_featured" value="1" {{if .TargetIsFeatured}}checked{{end}}> {{$.T "admin.is_featured"}}</label>
+          <label class="admin-field"><span class="field-label">{{$.T "admin.featured_order"}}</span>
+            <input class="field-input" type="number" name="featured_order" value="{{.TargetFeaturedOrder}}"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "admin.kurdolphin_url"}}</span>
+            <input class="field-input" name="kurdolphin_url" value="{{.TargetKurdolphinURL}}"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">{{$.T "admin.admin_note"}}</span>
+            <input class="field-input" name="admin_note"></label>
+          <label class="admin-field admin-field-wide"><span class="field-label">poster_file</span>
+            <input class="field-input" type="file" name="poster_file"></label>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">{{$.T "admin.approve"}}</button>
+        </div>
+      </section>
+    </form>
+
+    <form class="admin-reject" method="post" action="{{$.BasePath}}/admin/submissions/{{.Submission.ID}}/reject">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <input class="field-input" name="admin_note" placeholder="{{$.T "admin.admin_note"}}">
+      <button type="submit" class="btn btn-danger">{{$.T "admin.reject"}}</button>
+    </form>
+    {{end}}
+  </div>
+</div>
+{{end}}

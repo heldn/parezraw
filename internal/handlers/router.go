@@ -1,0 +1,218 @@
+package handlers
+
+import (
+	"errors"
+	"io/fs"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"parezraw/internal/auth"
+	"parezraw/internal/i18n"
+	"parezraw/internal/templates"
+	"parezraw/static"
+)
+
+const (
+	maxUploadBodyBytes  int64 = 6 << 20 // 6 MB for /submit (5 MB poster + form fields)
+	maxDefaultBodyBytes int64 = 1 << 20 // 1 MB for all other state-changing bodies
+)
+
+type server struct {
+	deps     Deps
+	renderer *templates.Renderer
+}
+
+// NewRouter builds the HTTP handler tree with security headers, body limits,
+// i18n prefix routing, session resolution, and CSRF protection.
+func NewRouter(deps Deps) http.Handler {
+	if deps.I18N == nil {
+		if b, err := i18n.NewBundle(); err == nil {
+			deps.I18N = b
+		}
+	}
+	if deps.Auth == nil && deps.AuthStore != nil {
+		deps.Auth = deps.AuthStore
+	}
+
+	renderer, err := templates.New()
+	if err != nil {
+		panic(err)
+	}
+
+	srv := &server{
+		deps:     deps,
+		renderer: renderer,
+	}
+
+	root := chi.NewRouter()
+	root.Use(middleware.Recoverer)
+	root.Use(securityHeadersMiddleware)
+	root.Use(srv.maxBodyMiddleware)
+
+	// Fast paths without session/CSRF overhead.
+	root.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	root.Get("/static/*", srv.handleStatic)
+	root.Get("/posters/{file}", srv.handlePoster)
+
+	// Localized & stateful routes.
+	root.Group(func(app chi.Router) {
+		app.Use(srv.sessionMiddleware())
+		app.Use(auth.CSRFMiddleware(deps.AppSecret))
+
+		app.Get("/", srv.handleHome)
+		app.Get("/search", srv.handleSearch)
+		app.Get("/api/search", srv.handleAPISearch)
+		app.Get("/work/{slug}", srv.handleWorkDetail)
+		app.Post("/work/{slug}/report", srv.handleCreateReport)
+
+		app.Get("/submit", srv.handleSubmitGet)
+		app.Post("/submit", srv.handleSubmitPost)
+		app.Get("/api/lookup", srv.handleAPILookup)
+		app.Post("/api/translate-draft", srv.handleAPITranslateDraft)
+
+		app.Get("/guide", srv.handleGuide)
+		app.Get("/about", srv.handleAbout)
+		app.Get("/helpers", srv.handleHelpersLeaderboard)
+		app.Get("/helpers/{username}", srv.handleHelperProfile)
+
+		app.Get("/login", srv.handleLoginGet)
+		app.Post("/login", srv.handleLoginPost)
+		app.Get("/register", srv.handleRegisterGet)
+		app.Post("/register", srv.handleRegisterPost)
+		app.Post("/logout", srv.handleLogoutPost)
+
+		app.Group(func(account chi.Router) {
+			account.Use(srv.requireUserPage)
+			account.Get("/account", srv.handleAccountGet)
+			account.Post("/account/password", srv.handleAccountPasswordPost)
+		})
+
+		app.Group(func(admin chi.Router) {
+			admin.Use(srv.requireAdminPage)
+			admin.Get("/admin", srv.handleAdmin)
+			admin.Get("/admin/submissions", srv.handleAdminSubmissions)
+			admin.Get("/admin/{section}", srv.handleAdminSectionGet)
+			admin.Get("/admin/submissions/{id}", srv.handleAdminSubmissionReview)
+			admin.Post("/admin/submissions/{id}/approve", srv.handleAdminApprove)
+			admin.Post("/admin/submissions/{id}/reject", srv.handleAdminReject)
+			admin.Post("/admin/reports/{id}/resolve", srv.handleAdminResolve)
+			admin.Post("/admin/featured", srv.handleAdminFeatured)
+			admin.Post("/admin/flags", srv.handleAdminFlags)
+			admin.Post("/admin/settings", srv.handleAdminSettings)
+		})
+	})
+
+	notFound := srv.sessionMiddleware()(auth.CSRFMiddleware(deps.AppSecret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		srv.renderError(w, r, http.StatusNotFound, srv.t(r, "error.not_found"))
+	})))
+	root.NotFound(notFound.ServeHTTP)
+
+	// Run i18n.Middleware outside chi so locale prefixes are stripped before chi populates RouteContext.
+	var handler http.Handler = root
+	if deps.I18N != nil {
+		handler = deps.I18N.Middleware(handler)
+	}
+	// Strip the mount-point base path (outermost) so "/parezraw/en/work/x" routes
+	// like "/en/work/x" while every generated URL re-adds the prefix.
+	if deps.BasePath != "" {
+		handler = basePathMiddleware(deps.BasePath, handler)
+	}
+	return handler
+}
+
+// basePathMiddleware strips the configured mount prefix from incoming paths.
+// Requests outside the prefix still reach the router (useful for direct
+// container access such as health checks); proxied traffic always carries it.
+func basePathMiddleware(basePath string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == basePath {
+			r.URL.Path = "/"
+		} else if strings.HasPrefix(p, basePath+"/") {
+			r.URL.Path = strings.TrimPrefix(p, basePath)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	rel := strings.TrimPrefix(r.URL.Path, "/static/")
+	if rel == "" || strings.HasSuffix(rel, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	info, err := fs.Stat(static.FS, rel)
+	if err != nil || info.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+	http.StripPrefix("/static/", http.FileServer(http.FS(static.FS))).ServeHTTP(w, r)
+}
+
+func (s *server) sessionMiddleware() func(http.Handler) http.Handler {
+	if s.deps.AuthStore != nil {
+		return auth.SessionMiddleware(s.deps.AuthStore, s.deps.CookieSecure)
+	}
+	if s.deps.Auth == nil {
+		return func(next http.Handler) http.Handler { return next }
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			cookie, err := r.Cookie(auth.SessionCookieName)
+			if err == nil && cookie.Value != "" {
+				user, err := s.deps.Auth.GetSessionUser(r.Context(), cookie.Value)
+				switch {
+				case err == nil && user != nil:
+					r = r.WithContext(auth.ContextWithUser(r.Context(), user))
+				case (err == nil && user == nil) || errors.Is(err, auth.ErrInvalidSession):
+					auth.ClearSessionCookie(w, s.deps.CookieSecure)
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func (s *server) maxBodyMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch:
+			limit := maxDefaultBodyBytes
+			p := r.URL.Path
+			if p == "/submit" || strings.HasPrefix(p, "/admin/submissions/") {
+				limit = maxUploadBodyBytes
+			}
+			if r.ContentLength > limit {
+				s.renderTooLarge(w, r)
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *server) renderTooLarge(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") || strings.Contains(strings.ToLower(r.Header.Get("Accept")), "application/json") {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "request body too large"})
+		return
+	}
+	s.renderError(w, r, http.StatusRequestEntityTooLarge, s.t(r, "error.bad_request"))
+}
+
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
+}

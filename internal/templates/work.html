@@ -1,0 +1,207 @@
+{{define "content"}}
+{{if .Reported}}
+  <div class="alert alert-success">{{.T "report.success"}}</div>
+{{end}}
+{{if .ReportError}}
+  <div class="alert alert-danger">{{.ReportError}}</div>
+{{end}}
+{{if ge .Work.MaxLevel 2}}
+  <div class="alert alert-warning">
+    <strong>{{.T "search.level_warning_badge"}} ({{.LevelShort}} — {{.LevelName}}):</strong>
+    {{.LevelDesc}}
+  </div>
+{{end}}
+
+<div class="work-detail-grid">
+  <aside class="work-sidebar">
+    <div class="detail-poster-card">
+      {{if .Work.PosterPath}}
+        <img class="work-poster" src="{{.BasePath}}{{.Work.PosterPath}}" alt="{{.PrimaryTitle}}">
+      {{else}}
+        <div class="poster-fallback">{{.PrimaryTitle}}</div>
+      {{end}}
+    </div>
+
+    <div class="panel" style="margin-bottom: 0;">
+      <dl class="meta-list">
+        <div class="meta-row">
+          <dt class="meta-label">{{.T "work.max_level"}}</dt>
+          <dd style="margin:0;"><span class="badge {{levelClass .Work.MaxLevel}}">{{.LevelShort}} — {{.LevelName}}</span></dd>
+        </div>
+        <div class="meta-row">
+          <dt class="meta-label">{{.T "submit.media_type"}}</dt>
+          <dd style="margin:0;">{{.MediaLabel}}</dd>
+        </div>
+        {{if .Work.ReleaseYear}}
+          <div class="meta-row">
+            <dt class="meta-label">{{.T "work.release_year"}}</dt>
+            <dd style="margin:0;">{{.Work.ReleaseYear}}</dd>
+          </div>
+        {{end}}
+        {{if .Work.LengthLabel}}
+          <div class="meta-row">
+            <dt class="meta-label">{{.T "work.length"}}</dt>
+            <dd style="margin:0;">{{.Work.LengthLabel}}</dd>
+          </div>
+        {{end}}
+        <div class="meta-row">
+          <dt class="meta-label">{{.T "card.guide_version"}}</dt>
+          <dd style="margin:0;">v{{.Work.GuideVersion}}</dd>
+        </div>
+      </dl>
+
+      {{if .Work.Genres}}
+        <div style="margin-top: 0.9rem;">
+          <div class="field-label" style="margin-bottom: 0.35rem;">{{.T "work.genres"}}</div>
+          <div class="work-card-badges">
+            {{range .Work.Genres}}
+              <span class="badge badge-media">{{.}}</span>
+            {{end}}
+          </div>
+        </div>
+      {{end}}
+    </div>
+
+    {{if .KurdolphinSafeURL}}
+      <a class="btn btn-kurdolphin" href="{{safeHref .KurdolphinSafeURL}}" target="_blank" rel="noopener noreferrer">
+        {{.T "work.kurdolphin_cta"}}
+      </a>
+    {{end}}
+
+    <a class="btn btn-secondary" href="{{.LocalePrefix}}/submit?edit={{.Work.Slug}}">{{.T "work.suggest_edit"}}</a>
+    <a class="btn btn-secondary" href="#report">{{.T "work.report_wrong_rating"}}</a>
+  </aside>
+
+  <div>
+    <section class="panel">
+      <div class="section-head" style="margin-top: 0;">
+        <div>
+          <h1 style="margin: 0 0 0.3rem; font-size: clamp(1.4rem, 2.8vw, 2rem);">{{.PrimaryTitle}}</h1>
+          {{if .AltTitles}}
+            <div class="work-card-sub">{{join .AltTitles " • "}}</div>
+          {{end}}
+        </div>
+        {{if .KurdolphinSafeURL}}
+          <span class="badge badge-kurdolphin">{{.T "work.kurdolphin_available"}}</span>
+        {{end}}
+      </div>
+
+      {{if .Synopsis}}
+        <h2 class="panel-title" style="margin-top: 1rem;">{{.T "work.synopsis"}}</h2>
+        <p style="margin: 0; white-space: pre-line;">{{.Synopsis}}</p>
+      {{end}}
+    </section>
+
+    {{if .Exceptions}}
+      <section class="panel">
+        <h2 class="panel-title">{{.T "work.exceptions_title"}}</h2>
+        <div class="work-card-badges">
+          {{range .Exceptions}}
+            <span class="badge badge-exception">✓ {{.Label}}</span>
+          {{end}}
+        </div>
+      </section>
+    {{end}}
+
+    <section class="panel">
+      <h2 class="panel-title">{{.T "work.flags_breakdown"}}</h2>
+      {{if .FlagItems}}
+        <div class="flags-list">
+          {{range .FlagItems}}
+            <div class="flag-item {{levelClass .Level}}">
+              <div class="flag-item-head">
+                <strong>{{.Label}}</strong>
+                <span class="badge {{levelClass .Level}}">{{.LevelShort}} — {{.LevelName}}</span>
+              </div>
+              {{if .Description}}
+                <div class="work-card-sub" style="margin-top: 0.25rem;">{{.Description}}</div>
+              {{end}}
+              {{if .Note}}
+                <p class="flag-note">{{.Note}}</p>
+              {{end}}
+            </div>
+          {{end}}
+        </div>
+      {{else}}
+        <p class="work-card-sub" style="margin: 0;">{{.T "work.no_active_flags"}}</p>
+      {{end}}
+    </section>
+
+    <!-- Task 9: Shareable JPG Rating Card Exporter container -->
+    {{if .CardJSON}}
+    <section id="card-export-section" class="panel card-export-section">
+      <h2 class="panel-title">{{.T "card.export_title"}}</h2>
+      <div class="filter-group" role="group" aria-label="{{.T "card.export_title"}}">
+        <button type="button" class="btn btn-secondary btn-sm card-format-btn card-format-active" data-card-format="landscape" aria-pressed="true">{{.T "card.format_landscape"}}</button>
+        <button type="button" class="btn btn-secondary btn-sm card-format-btn" data-card-format="portrait" aria-pressed="false">{{.T "card.format_portrait"}}</button>
+      </div>
+      <div id="work-card-mount" data-work-slug="{{.Work.Slug}}"></div>
+      <canvas id="work-card-canvas" class="card-canvas"></canvas>
+      <div class="filter-group">
+        <button type="button" id="card-download" class="btn btn-primary">{{.T "card.download_jpg"}}</button>
+        <button type="button" id="card-copy" class="btn btn-secondary">{{.T "card.copy_image"}}</button>
+      </div>
+      <p id="card-toast" class="card-toast" role="status" hidden></p>
+    </section>
+    <script id="work-card-data" type="application/json">{{.CardJSON}}</script>
+    {{end}}
+
+    {{if .Work.Helpers}}
+      <section class="panel">
+        <h2 class="panel-title">{{.T "work.helpers_credited"}}</h2>
+        <div class="work-card-badges">
+          {{range .Work.Helpers}}
+            <a class="user-pill" href="{{$.LocalePrefix}}/helpers/{{.Username}}">
+              <span>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</span>
+              <span class="work-card-sub">({{.ContributionType}})</span>
+            </a>
+          {{end}}
+        </div>
+      </section>
+    {{end}}
+
+    <section id="report" class="panel">
+      <h2 class="panel-title">{{.T "report.title"}}</h2>
+      <form class="form-stack" method="post" action="{{.LocalePrefix}}/work/{{.Work.Slug}}/report">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+        <div class="field-group">
+          <label class="field-label" for="report-reason">{{.T "report.reason_label"}}</label>
+          <textarea
+            id="report-reason"
+            class="field-textarea"
+            name="reason"
+            rows="3"
+            required
+            maxlength="2000"
+            placeholder="{{.T "report.reason_placeholder"}}"
+          ></textarea>
+        </div>
+
+        <details>
+          <summary class="field-label" style="cursor: pointer;">{{.T "work.suggested_flags"}}</summary>
+          <div class="form-stack" style="margin-top: 0.75rem;">
+            {{range .ReportFlags}}
+              <div class="flag-input-row">
+                <span>{{.Label}}</span>
+                <select class="field-select" name="flag_{{.Key}}" aria-label="{{.Label}}">
+                  <option value="">—</option>
+                  <option value="0">0 — {{$.T "level.0.name"}}</option>
+                  <option value="1">1 — {{$.T "level.1.name"}}</option>
+                  <option value="2">2 — {{$.T "level.2.name"}}</option>
+                  <option value="3">3 — {{$.T "level.3.name"}}</option>
+                </select>
+                <input class="field-input" type="text" name="note_{{.Key}}" maxlength="240" placeholder="{{$.T "submit.note_placeholder"}}">
+              </div>
+            {{end}}
+          </div>
+        </details>
+
+        <div>
+          <button type="submit" class="btn btn-primary">{{.T "report.submit"}}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{{end}}
