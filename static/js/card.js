@@ -34,25 +34,30 @@
     return;
   }
 
+  var baseMeta = document.querySelector('meta[name="base-path"]');
+  var BASE = (baseMeta && baseMeta.getAttribute('content')) || '';
+
   var SIZES = {
     landscape: [1920, 1080],
     portrait: [1200, 1500]
   };
 
   var PALETTE = {
-    canvasBg: '#f1f5f9',
+    canvasBg: '#e2e8f0',
     cardBg: '#ffffff',
     surface2: '#f8fafc',
     surface3: '#e2e8f0',
     text: '#0f172a',
     muted: '#475569',
     accent: '#1d4ed8',
+    accentSoft: '#eff6ff',
     border: '#cbd5e1',
     borderSoft: '#e2e8f0',
     level: ['#15803d', '#a16207', '#c2410c', '#b91c1c'],
     levelBg: ['#dcfce7', '#fef9c3', '#ffedd5', '#fee2e2'],
     levelBorder: ['#86efac', '#fde047', '#fdba74', '#fca5a5'],
     excBg: '#dcfce7',
+    excBorder: '#86efac',
     excText: '#15803d'
   };
 
@@ -61,7 +66,8 @@
   var state = {
     format: 'landscape',
     poster: null,
-    posterFailed: false
+    posterFailed: false,
+    logo: null
   };
   var toastTimer = null;
 
@@ -115,9 +121,39 @@
     return lines;
   }
 
+  function drawBackdrop(W, H) {
+    ctx.fillStyle = PALETTE.canvasBg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (state.poster) {
+      ctx.save();
+      if ('filter' in ctx) {
+        ctx.filter = 'blur(42px) saturate(1.15)';
+      }
+      var img = state.poster;
+      var scale = Math.max(W / img.width, H / img.height) * 1.15;
+      var dw = img.width * scale;
+      var dh = img.height * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
   function drawPosterBox(x, y, w, h) {
     ctx.save();
-    roundRect(ctx, x, y, w, h, 20);
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.22)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 12;
+    roundRect(ctx, x, y, w, h, 22);
+    ctx.fillStyle = PALETTE.surface2;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 22);
     ctx.clip();
     ctx.fillStyle = PALETTE.surface2;
     ctx.fillRect(x, y, w, h);
@@ -152,19 +188,19 @@
     ctx.restore();
 
     ctx.save();
-    roundRect(ctx, x, y, w, h, 20);
-    ctx.strokeStyle = PALETTE.border;
-    ctx.lineWidth = 2;
+    roundRect(ctx, x, y, w, h, 22);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawPill(text, font, fillColor, textColor, borderColor, anchorX, y, alignRight) {
+  function drawPill(text, font, fillColor, textColor, borderColor, anchorX, y, alignRight, height) {
     ctx.save();
     ctx.font = font;
-    var padX = 24;
+    var padX = 22;
     var tw = ctx.measureText(text).width;
-    var th = 50;
+    var th = height || 48;
     var pw = tw + padX * 2;
     var x = alignRight ? anchorX - pw : anchorX;
     roundRect(ctx, x, y, pw, th, 14);
@@ -181,11 +217,91 @@
     return pw;
   }
 
-  function drawRowText(text, font, color, anchorX, y, alignRight) {
+  function drawPillFlow(items, font, fillColor, textColor, borderColor, startX, endX, startY, rtl) {
+    if (!items || !items.length) {
+      return startY;
+    }
+    ctx.save();
+    ctx.font = font;
+    var gap = 14;
+    var rowH = 48;
+    var padX = 22;
+    var curX = rtl ? endX : startX;
+    var curY = startY;
+    var maxW = endX - startX;
+
+    for (var i = 0; i < items.length; i++) {
+      var text = items[i];
+      var pw = Math.min(ctx.measureText(text).width + padX * 2, maxW);
+      if (rtl) {
+        if (curX - pw < startX && curX < endX) {
+          curX = endX;
+          curY += rowH + 12;
+        }
+        drawPill(text, font, fillColor, textColor, borderColor, curX, curY, true, rowH);
+        curX -= (pw + gap);
+      } else {
+        if (curX + pw > endX && curX > startX) {
+          curX = startX;
+          curY += rowH + 12;
+        }
+        drawPill(text, font, fillColor, textColor, borderColor, curX, curY, false, rowH);
+        curX += (pw + gap);
+      }
+    }
+    ctx.restore();
+    return curY + rowH;
+  }
+
+  function drawCenteredPillRow(items, font, fillColor, textColor, borderColor, centerX, maxW, startY) {
+    if (!items || !items.length) {
+      return startY;
+    }
+    ctx.save();
+    ctx.font = font;
+    var gap = 14;
+    var rowH = 46;
+    var padX = 22;
+
+    // Group into rows
+    var rows = [];
+    var row = [];
+    var rowW = 0;
+    for (var i = 0; i < items.length; i++) {
+      var pw = Math.min(ctx.measureText(items[i]).width + padX * 2, maxW);
+      var nextW = row.length ? rowW + gap + pw : pw;
+      if (row.length && nextW > maxW) {
+        rows.push({ items: row, width: rowW });
+        row = [{ text: items[i], w: pw }];
+        rowW = pw;
+      } else {
+        row.push({ text: items[i], w: pw });
+        rowW = nextW;
+      }
+    }
+    if (row.length) {
+      rows.push({ items: row, width: rowW });
+    }
+
+    var curY = startY;
+    for (var r = 0; r < rows.length; r++) {
+      var curX = centerX - rows[r].width / 2;
+      for (var j = 0; j < rows[r].items.length; j++) {
+        var it = rows[r].items[j];
+        drawPill(it.text, font, fillColor, textColor, borderColor, curX, curY, false, rowH);
+        curX += it.w + gap;
+      }
+      curY += rowH + 12;
+    }
+    ctx.restore();
+    return curY - 12;
+  }
+
+  function drawRowText(text, font, color, anchorX, y, align) {
     ctx.save();
     ctx.font = font;
     ctx.fillStyle = color;
-    ctx.textAlign = alignRight ? 'right' : 'left';
+    ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(text, anchorX, y);
     ctx.restore();
@@ -201,166 +317,34 @@
     return shortLbl;
   }
 
-  function render() {
-    var size = SIZES[state.format] || SIZES.landscape;
-    var W = size[0];
-    var H = size[1];
-    canvas.width = W;
-    canvas.height = H;
-
-    ctx.direction = isRTL() ? 'rtl' : 'ltr';
-    ctx.textBaseline = 'alphabetic';
-
-    // Outer canvas background
-    ctx.fillStyle = PALETTE.canvasBg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Main white card
-    var outerPad = 36;
-    var cardX = outerPad;
-    var cardY = outerPad;
-    var cardW = W - outerPad * 2;
-    var cardH = H - outerPad * 2;
-
+  function drawVerdictBanner(x, y, w, lvl, titleText, subText) {
+    var h = subText ? 116 : 82;
     ctx.save();
-    roundRect(ctx, cardX, cardY, cardW, cardH, 28);
-    ctx.fillStyle = PALETTE.cardBg;
+    roundRect(ctx, x, y, w, h, 18);
+    ctx.fillStyle = PALETTE.levelBg[lvl];
     ctx.fill();
-    ctx.clip();
-    ctx.fillStyle = PALETTE.accent;
-    ctx.fillRect(cardX, cardY, cardW, 10);
-    ctx.restore();
-
-    ctx.save();
-    roundRect(ctx, cardX, cardY, cardW, cardH, 28);
-    ctx.strokeStyle = PALETTE.border;
+    ctx.strokeStyle = PALETTE.levelBorder[lvl];
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.restore();
 
-    var isLandscape = state.format === 'landscape';
-    var innerPad = 56;
-    var contentX = cardX + innerPad;
-    var contentY = cardY + innerPad + 8;
-    var contentW = cardW - innerPad * 2;
-    var footerY = cardY + cardH - 38;
-    var dividerY = cardY + cardH - 86;
-
-    var posterW, posterH, posterX, posterY;
-    var textX, textW, y;
-
-    if (isLandscape) {
-      posterH = dividerY - contentY - 24;
-      posterW = Math.round(posterH * (2 / 3));
-      posterX = isRTL() ? (contentX + contentW - posterW) : contentX;
-      posterY = contentY;
-      drawPosterBox(posterX, posterY, posterW, posterH);
-
-      textW = contentW - posterW - 56;
-      textX = isRTL() ? contentX : (contentX + posterW + 56);
-      y = contentY + 48;
+    ctx.fillStyle = PALETTE.level[lvl];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 34px ' + FONT_STACK;
+    if (subText) {
+      ctx.fillText(titleText, x + w / 2, y + 40);
+      ctx.fillStyle = PALETTE.text;
+      ctx.font = '500 24px ' + FONT_STACK;
+      var lines = wrapText(ctx, subText, ctx.font, w - 48, 1);
+      ctx.fillText(lines[0] || subText, x + w / 2, y + 82);
     } else {
-      // Portrait: crisp 2:3 poster beside title/meta header block, flags below across full width
-      posterW = 340;
-      posterH = 510;
-      posterX = isRTL() ? (contentX + contentW - posterW) : contentX;
-      posterY = contentY;
-      drawPosterBox(posterX, posterY, posterW, posterH);
-
-      textW = contentW - posterW - 44;
-      textX = isRTL() ? contentX : (contentX + posterW + 44);
-      y = contentY + 48;
-    }
-
-    var rightEdge = textX + textW;
-    var anchorX = isRTL() ? rightEdge : textX;
-    var align = isRTL() ? 'right' : 'left';
-
-    var titleFont = (isLandscape ? '800 56px ' : '800 48px ') + FONT_STACK;
-    var lines = wrapText(ctx, card.title, titleFont, textW, 2);
-    ctx.save();
-    ctx.font = titleFont;
-    ctx.fillStyle = PALETTE.text;
-    ctx.textAlign = align;
-    for (var ti = 0; ti < lines.length; ti++) {
-      ctx.fillText(lines[ti], anchorX, y);
-      y += isLandscape ? 68 : 60;
+      ctx.fillText(titleText, x + w / 2, y + h / 2 + 1);
     }
     ctx.restore();
+    return h;
+  }
 
-    if (card.alt_title) {
-      var altFont = (isLandscape ? '400 30px ' : '400 26px ') + FONT_STACK;
-      var altLines = wrapText(ctx, card.alt_title, altFont, textW, 1);
-      drawRowText(altLines[0] || card.alt_title, altFont, PALETTE.muted, anchorX, y + 2, isRTL());
-      y += 46;
-    }
-
-    var metaParts = [];
-    if (card.media_type_label) {
-      metaParts.push(card.media_type_label);
-    }
-    if (card.release_year) {
-      metaParts.push(String(card.release_year));
-    }
-    if (card.length_label) {
-      metaParts.push(card.length_label);
-    }
-    if (metaParts.length) {
-      drawRowText(metaParts.join(' • '), (isLandscape ? '600 28px ' : '600 25px ') + FONT_STACK, PALETTE.muted, anchorX, y + 6, isRTL());
-      y += 50;
-    }
-
-    if (card.level_short || card.level_label) {
-      var lvl = Math.max(0, Math.min(3, card.max_level | 0));
-      drawPill(formatLevelBadge(), '700 28px ' + FONT_STACK, PALETTE.levelBg[lvl], PALETTE.level[lvl], PALETTE.levelBorder[lvl], anchorX, y, isRTL());
-      y += 74;
-    }
-
-    // In portrait mode, drop below the poster for full-width flags & exceptions
-    if (!isLandscape) {
-      y = Math.max(y + 16, posterY + posterH + 46);
-      textX = contentX;
-      textW = contentW;
-      anchorX = isRTL() ? (contentX + contentW) : contentX;
-    }
-
-    var flagFont = '700 26px ' + FONT_STACK;
-    var noteFont = '400 23px ' + FONT_STACK;
-    if (card.flags && card.flags.length) {
-      for (var fi = 0; fi < card.flags.length && y < dividerY - 64; fi++) {
-        var flag = card.flags[fi];
-        var fl = Math.max(0, Math.min(3, flag.level | 0));
-        var label = flag.label || flag.key;
-        var fShort = flag.level_short || ('' + fl);
-        drawPill(label + ' · ' + fShort, flagFont, PALETTE.levelBg[fl], PALETTE.level[fl], PALETTE.levelBorder[fl], anchorX, y, isRTL());
-        y += 62;
-        if (flag.note && y < dividerY - 24) {
-          var noteLines = wrapText(ctx, flag.note, noteFont, textW, 1);
-          if (noteLines.length) {
-            drawRowText(noteLines[0], noteFont, PALETTE.muted, anchorX, y + 4, isRTL());
-            y += 38;
-          }
-        }
-      }
-    }
-
-    if (card.exceptions && card.exceptions.length && y < dividerY - 46) {
-      var exNames = card.exceptions.map(function (ex) {
-        return typeof ex === 'string' ? ex : (ex.label || ex.key);
-      });
-      var exLine = '✓ ' + exNames.join('  •  ');
-      var exWrapped = wrapText(ctx, exLine, '600 25px ' + FONT_STACK, textW, 1);
-      drawRowText(exWrapped[0] || exLine, '600 25px ' + FONT_STACK, PALETTE.excText, anchorX, y + 12, isRTL());
-      y += 46;
-    }
-
-    if (card.helpers && card.helpers.length && y < dividerY - 30) {
-      var helpersText = card.helpers.join(' • ');
-      var helperLines = wrapText(ctx, helpersText, '500 22px ' + FONT_STACK, textW, 1);
-      drawRowText(helperLines[0] || helpersText, '500 22px ' + FONT_STACK, PALETTE.muted, anchorX, y + 8, isRTL());
-    }
-
-    // Footer divider & branding
+  function drawFooter(contentX, contentW, dividerY, footerY) {
     ctx.save();
     ctx.strokeStyle = PALETTE.borderSoft;
     ctx.lineWidth = 2;
@@ -369,15 +353,277 @@
     ctx.lineTo(contentX + contentW, dividerY);
     ctx.stroke();
 
-    ctx.font = '600 24px ' + FONT_STACK;
-    ctx.fillStyle = PALETTE.muted;
+    var logoSize = 40;
     var brandX = isRTL() ? (contentX + contentW) : contentX;
     var verX = isRTL() ? contentX : (contentX + contentW);
+
+    if (state.logo) {
+      var lx = isRTL() ? (brandX - logoSize) : brandX;
+      ctx.drawImage(state.logo, lx, footerY - 28, logoSize, logoSize);
+      brandX = isRTL() ? (brandX - logoSize - 14) : (brandX + logoSize + 14);
+    }
+
+    ctx.font = '700 24px ' + FONT_STACK;
+    ctx.fillStyle = PALETTE.text;
     ctx.textAlign = isRTL() ? 'right' : 'left';
+    ctx.textBaseline = 'alphabetic';
     ctx.fillText(card.footer_brand || card.brand || card.site_name || 'Parezraw', brandX, footerY);
+
+    ctx.font = '600 22px ' + FONT_STACK;
+    ctx.fillStyle = PALETTE.muted;
     ctx.textAlign = isRTL() ? 'left' : 'right';
     ctx.fillText('v' + (card.guide_version || 1), verX, footerY);
     ctx.restore();
+  }
+
+  function renderLandscape(W, H) {
+    drawBackdrop(W, H);
+
+    var outerPad = 48;
+    var cardX = outerPad;
+    var cardY = outerPad;
+    var cardW = W - outerPad * 2;
+    var cardH = H - outerPad * 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 16;
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.fillStyle = PALETTE.cardBg;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.clip();
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillRect(cardX, cardY, cardW, 10);
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    var innerPad = 56;
+    var contentX = cardX + innerPad;
+    var contentY = cardY + innerPad + 8;
+    var contentW = cardW - innerPad * 2;
+    var footerY = cardY + cardH - 36;
+    var dividerY = cardY + cardH - 86;
+
+    var posterH = dividerY - contentY - 22;
+    var posterW = Math.round(posterH * (2 / 3));
+    var posterX = isRTL() ? (contentX + contentW - posterW) : contentX;
+    drawPosterBox(posterX, contentY, posterW, posterH);
+
+    var textW = contentW - posterW - 60;
+    var textX = isRTL() ? contentX : (contentX + posterW + 60);
+    var rightEdge = textX + textW;
+    var anchorX = isRTL() ? rightEdge : textX;
+    var align = isRTL() ? 'right' : 'left';
+    var y = contentY + 46;
+
+    var titleFont = '800 58px ' + FONT_STACK;
+    var lines = wrapText(ctx, card.title, titleFont, textW, 2);
+    for (var ti = 0; ti < lines.length; ti++) {
+      drawRowText(lines[ti], titleFont, PALETTE.text, anchorX, y, align);
+      y += 70;
+    }
+
+    if (card.alt_title) {
+      var altFont = '500 30px ' + FONT_STACK;
+      var altLines = wrapText(ctx, card.alt_title, altFont, textW, 1);
+      drawRowText(altLines[0] || card.alt_title, altFont, PALETTE.muted, anchorX, y + 2, align);
+      y += 48;
+    }
+
+    var metaParts = [];
+    if (card.media_type_label) metaParts.push(card.media_type_label);
+    if (card.release_year) metaParts.push(String(card.release_year));
+    if (card.length_label) metaParts.push(card.length_label);
+    if (metaParts.length) {
+      drawRowText(metaParts.join('  •  '), '600 28px ' + FONT_STACK, PALETTE.muted, anchorX, y + 6, align);
+      y += 46;
+    }
+
+    y += 10;
+    var lvl = Math.max(0, Math.min(3, card.max_level | 0));
+    var verdictTitle = formatLevelBadge();
+    var verdictSub = (!card.flags || !card.flags.length) ? (card.level_desc || '') : '';
+    var vh = drawVerdictBanner(textX, y, textW, lvl, verdictTitle, verdictSub);
+    y += vh + 28;
+
+    if (card.flags && card.flags.length) {
+      var flagFont = '700 26px ' + FONT_STACK;
+      var noteFont = '400 23px ' + FONT_STACK;
+      for (var fi = 0; fi < card.flags.length && y < dividerY - 64; fi++) {
+        var flag = card.flags[fi];
+        var fl = Math.max(0, Math.min(3, flag.level | 0));
+        var label = flag.label || flag.key;
+        var fShort = flag.level_short || ('' + fl);
+        drawPill(label + ' · ' + fShort, flagFont, PALETTE.levelBg[fl], PALETTE.level[fl], PALETTE.levelBorder[fl], anchorX, y, isRTL(), 48);
+        y += 60;
+        if (flag.note && y < dividerY - 24) {
+          var noteLines = wrapText(ctx, flag.note, noteFont, textW, 1);
+          if (noteLines.length) {
+            drawRowText(noteLines[0], noteFont, PALETTE.muted, anchorX, y + 2, align);
+            y += 38;
+          }
+        }
+      }
+    }
+
+    if (card.exceptions && card.exceptions.length && y < dividerY - 56) {
+      var exItems = card.exceptions.map(function (ex) {
+        return '✓ ' + (typeof ex === 'string' ? ex : (ex.label || ex.key));
+      });
+      y = drawPillFlow(exItems, '700 23px ' + FONT_STACK, PALETTE.excBg, PALETTE.excText, PALETTE.excBorder, textX, rightEdge, y, isRTL()) + 20;
+    }
+
+    if (card.helpers && card.helpers.length && y < dividerY - 24) {
+      var helpersText = card.helpers.join(' • ');
+      var helperLines = wrapText(ctx, helpersText, '500 22px ' + FONT_STACK, textW, 1);
+      drawRowText(helperLines[0] || helpersText, '500 22px ' + FONT_STACK, PALETTE.muted, anchorX, y + 10, align);
+    }
+
+    drawFooter(contentX, contentW, dividerY, footerY);
+  }
+
+  function renderPortrait(W, H) {
+    drawBackdrop(W, H);
+
+    var outerPad = 44;
+    var cardX = outerPad;
+    var cardY = outerPad;
+    var cardW = W - outerPad * 2;
+    var cardH = H - outerPad * 2;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 16;
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.fillStyle = PALETTE.cardBg;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.clip();
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillRect(cardX, cardY, cardW, 10);
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cardX, cardY, cardW, cardH, 30);
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    var innerPad = 56;
+    var contentX = cardX + innerPad;
+    var contentY = cardY + innerPad + 10;
+    var contentW = cardW - innerPad * 2;
+    var centerX = contentX + contentW / 2;
+    var footerY = cardY + cardH - 36;
+    var dividerY = cardY + cardH - 86;
+
+    // Prominent centered 2:3 poster at top
+    var hasFlags = card.flags && card.flags.length > 0;
+    var posterH = hasFlags ? 570 : 660;
+    var posterW = Math.round(posterH * (2 / 3));
+    var posterX = centerX - posterW / 2;
+    drawPosterBox(posterX, contentY, posterW, posterH);
+
+    var y = contentY + posterH + 58;
+
+    // Centered Title & Meta
+    var titleFont = '800 54px ' + FONT_STACK;
+    var lines = wrapText(ctx, card.title, titleFont, contentW, 2);
+    for (var ti = 0; ti < lines.length; ti++) {
+      drawRowText(lines[ti], titleFont, PALETTE.text, centerX, y, 'center');
+      y += 66;
+    }
+
+    if (card.alt_title) {
+      var altFont = '500 28px ' + FONT_STACK;
+      var altLines = wrapText(ctx, card.alt_title, altFont, contentW, 1);
+      drawRowText(altLines[0] || card.alt_title, altFont, PALETTE.muted, centerX, y - 4, 'center');
+      y += 42;
+    }
+
+    var metaParts = [];
+    if (card.media_type_label) metaParts.push(card.media_type_label);
+    if (card.release_year) metaParts.push(String(card.release_year));
+    if (card.length_label) metaParts.push(card.length_label);
+    if (metaParts.length) {
+      drawRowText(metaParts.join('  •  '), '600 26px ' + FONT_STACK, PALETTE.muted, centerX, y + 2, 'center');
+      y += 42;
+    }
+
+    // Full-width Verdict Banner
+    y += 10;
+    var lvl = Math.max(0, Math.min(3, card.max_level | 0));
+    var verdictTitle = formatLevelBadge();
+    var verdictSub = !hasFlags ? (card.level_desc || '') : '';
+    var vh = drawVerdictBanner(contentX, y, contentW, lvl, verdictTitle, verdictSub);
+    y += vh + 24;
+
+    if (hasFlags) {
+      var rightEdge = contentX + contentW;
+      var anchorX = isRTL() ? rightEdge : contentX;
+      var align = isRTL() ? 'right' : 'left';
+      var flagFont = '700 25px ' + FONT_STACK;
+      var noteFont = '400 22px ' + FONT_STACK;
+      for (var fi = 0; fi < card.flags.length && y < dividerY - 64; fi++) {
+        var flag = card.flags[fi];
+        var fl = Math.max(0, Math.min(3, flag.level | 0));
+        var label = flag.label || flag.key;
+        var fShort = flag.level_short || ('' + fl);
+        drawPill(label + ' · ' + fShort, flagFont, PALETTE.levelBg[fl], PALETTE.level[fl], PALETTE.levelBorder[fl], anchorX, y, isRTL(), 46);
+        y += 56;
+        if (flag.note && y < dividerY - 24) {
+          var noteLines = wrapText(ctx, flag.note, noteFont, contentW, 1);
+          if (noteLines.length) {
+            drawRowText(noteLines[0], noteFont, PALETTE.muted, anchorX, y + 2, align);
+            y += 34;
+          }
+        }
+      }
+    }
+
+    if (card.exceptions && card.exceptions.length && y < dividerY - 52) {
+      var exItems = card.exceptions.map(function (ex) {
+        return '✓ ' + (typeof ex === 'string' ? ex : (ex.label || ex.key));
+      });
+      y = drawCenteredPillRow(exItems, '700 22px ' + FONT_STACK, PALETTE.excBg, PALETTE.excText, PALETTE.excBorder, centerX, contentW, y) + 20;
+    }
+
+    if (card.helpers && card.helpers.length && y < dividerY - 22) {
+      var helpersText = card.helpers.join(' • ');
+      var helperLines = wrapText(ctx, helpersText, '500 22px ' + FONT_STACK, contentW, 1);
+      drawRowText(helperLines[0] || helpersText, '500 22px ' + FONT_STACK, PALETTE.muted, centerX, y + 10, 'center');
+    }
+
+    drawFooter(contentX, contentW, dividerY, footerY);
+  }
+
+  function render() {
+    var size = SIZES[state.format] || SIZES.landscape;
+    var W = size[0];
+    var H = size[1];
+    canvas.width = W;
+    canvas.height = H;
+    if (state.format === 'portrait') {
+      renderPortrait(W, H);
+    } else {
+      renderLandscape(W, H);
+    }
   }
 
   function setFormat(next) {
@@ -445,6 +691,14 @@
     };
     img.src = card.poster_url;
   }
+
+  var logoImg = new Image();
+  logoImg.decoding = 'async';
+  logoImg.onload = function () {
+    state.logo = logoImg;
+    render();
+  };
+  logoImg.src = BASE + '/static/img/logo.png';
 
   var formatBtns = document.querySelectorAll('.card-format-btn');
   for (var bi = 0; bi < formatBtns.length; bi++) {

@@ -781,10 +781,9 @@ func cardReasons(loc string, wk catalog.Work, guideFlags []catalog.GuideFlag, le
 		if !ok || entry.Level < 1 {
 			continue
 		}
-		detail := strings.TrimSpace(entry.Note)
-		if detail == "" {
-			detail = guideDesc(gf, loc)
-		}
+		// Tooltips stay short: only this work's own note, trimmed. The flag's
+		// general description lives on the work and guide pages.
+		detail := shortText(entry.Note, tooltipDetailRunes)
 		cands = append(cands, cand{key: gf.Key, label: guideLabel(gf, loc), detail: detail, level: entry.Level, order: gf.SortOrder})
 	}
 	sort.SliceStable(cands, func(i, j int) bool {
@@ -1167,4 +1166,25 @@ func hashClientIP(r *http.Request, secret []byte) string {
 	}
 	sum := sha256.Sum256([]byte(ip))
 	return hex.EncodeToString(sum[:])
+}
+
+// tooltipDetailRunes caps the note shown in card flag tooltips.
+const tooltipDetailRunes = 70
+
+// shortText trims s to at most max runes, cutting at the last space when one
+// is reasonably close and adding "…" when anything was removed.
+func shortText(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	cut := max
+	for i := max; i > max*2/3; i-- {
+		if r[i] == ' ' {
+			cut = i
+			break
+		}
+	}
+	return strings.TrimRight(string(r[:cut]), " ,.،؛") + "…"
 }

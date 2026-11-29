@@ -2644,23 +2644,24 @@ textarea {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 0.6rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.65rem;
   cursor: help;
   outline-offset: 2px;
   transition: transform var(--fast);
 }
 .flag-ico:hover, .flag-ico:focus-visible { transform: translateY(-1px); }
-.flag-ico .flag-svg { width: 1.15rem; height: 1.15rem; }
-.flag-ico.level-1 { color: var(--lvl-1); background: var(--lvl-1-bg); }
-.flag-ico.level-2 { color: var(--lvl-2); background: var(--lvl-2-bg); }
-.flag-ico.level-3 { color: var(--lvl-3); background: var(--lvl-3-bg); box-shadow: inset 0 0 0 1.5px var(--lvl-3); }
-.flag-ico.flag-ok { color: var(--lvl-0); background: var(--lvl-0-bg); }
+.flag-ico .flag-svg { width: 1.45rem; height: 1.45rem; }
+/* Icons are full colour; the frame (background + border) and pips carry the level. */
+.flag-ico.level-1 { color: var(--lvl-1); background: var(--lvl-1-bg); box-shadow: inset 0 0 0 1.5px var(--lvl-1); }
+.flag-ico.level-2 { color: var(--lvl-2); background: var(--lvl-2-bg); box-shadow: inset 0 0 0 1.5px var(--lvl-2); }
+.flag-ico.level-3 { color: var(--lvl-3); background: var(--lvl-3-bg); box-shadow: inset 0 0 0 2.5px var(--lvl-3); }
+.flag-ico.flag-ok { color: var(--lvl-0); background: var(--lvl-0-bg); box-shadow: inset 0 0 0 1.5px var(--lvl-0); }
 .flag-pips { position: absolute; bottom: 3px; inset-inline: 0; display: flex; justify-content: center; gap: 2px; }
-.flag-pips i { width: 4px; height: 2px; border-radius: 1px; background: currentColor; opacity: 0.22; }
+.flag-pips i { width: 5px; height: 2.5px; border-radius: 1px; background: currentColor; opacity: 0.22; }
 .flag-pips.p1 i:nth-child(-n+1), .flag-pips.p2 i:nth-child(-n+2), .flag-pips.p3 i { opacity: 1; }
-.flag-ico .flag-svg { margin-top: -3px; }
+.flag-ico .flag-svg { margin-top: -4px; }
 .flag-ok .flag-svg { margin-top: 0; }
 
 /* Floating tooltip (one element, positioned by app.js so cards never clip it) */

@@ -3,6 +3,8 @@ package handlers_test
 import (
 	"strings"
 	"testing"
+
+	"parezraw/internal/handlers"
 )
 
 // Cards show their strongest flagged reasons; the home page shows removable chips for active filters.
@@ -28,5 +30,23 @@ func TestCardReasonsAndFilterChips(t *testing.T) {
 	}
 	if !strings.Contains(home, `href="/en?strict=1&"`) {
 		t.Fatalf("type chip should link to the same filters without the type")
+	}
+}
+
+func TestShortTextForTooltips(t *testing.T) {
+	cases := map[string]string{
+		"":                        "",
+		"  short   note ":         "short note",
+		strings.Repeat("ab ", 40): strings.TrimSpace(strings.Repeat("ab ", 23)) + "…",
+	}
+	for in, want := range cases {
+		if got := handlers.ShortTextForTest(in, 70); got != want {
+			t.Fatalf("shortText(%q) = %q, want %q", in, got, want)
+		}
+	}
+	long := strings.Repeat("ئەمە دەقێکی درێژە ", 10)
+	got := []rune(handlers.ShortTextForTest(long, 70))
+	if len(got) > 71 || got[len(got)-1] != '…' {
+		t.Fatalf("Kurdish text must be cut by runes with an ellipsis: %q", string(got))
 	}
 }

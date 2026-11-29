@@ -1,36 +1,99 @@
 package templates
 
-import "html/template"
+import (
+	"html/template"
+	"strings"
+)
 
-// flagIconPaths holds the inner SVG markup (24×24 grid, stroke = currentColor)
-// for each guide flag key. Colour comes from the surrounding level class, so the
-// same icon reads green/yellow/orange/red by severity. These are fixed
-// constants, never user input, which is why returning template.HTML is safe.
+// Flag icons: flat, full-colour line art with a dark outline (the Parezraw
+// icon style), drawn on a 24×24 grid as inline SVG so they stay crisp at
+// ~20px, need no extra requests, and scale for any screen. Severity is NOT
+// encoded in the icon colours; the surrounding chip (background, border and
+// 1–3 pips) carries the level. These are fixed constants, never user input,
+// which is why returning template.HTML is safe.
+
+const (
+	icOutline = "#1e293b"
+	icRed     = "#ef4444"
+	icBlue    = "#3b82f6"
+	icGold    = "#facc15"
+)
+
+// o expands the shared outline attributes inside icon markup.
+var o = strings.NewReplacer("{o}", `stroke="`+icOutline+`" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"`)
+
+// slash is the red "not present / not allowed" bar used by crossed-out icons.
+const slash = `<path d="M4.5 20.5 20.5 4.5" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M4.5 20.5 20.5 4.5" stroke="` + icRed + `" stroke-width="2" stroke-linecap="round"/>`
+
 var flagIconPaths = map[string]string{
-	// Creedal
-	// An open book with "!" (content against belief). Deliberately not a
+	// Creedal: open book with "!" (content against belief). Deliberately not a
 	// religious symbol, so the warning never reads as "this faith = bad".
-	"blasphemy": `<path d="M12 6.5C10.5 5 8 4.5 3.5 4.5v13c4.5 0 7 .5 8.5 2 1.5-1.5 4-2 8.5-2v-13c-4.5 0-7 .5-8.5 2Z"/><path d="M12 6.5V19.5"/><path d="M7.5 8.5v4.5M7.5 15.5v.1"/>`,
-	"magic":     `<path d="m4 20 11-11"/><path d="m13 7 2 2"/><path d="M18 3v4M16 5h4"/><path d="M8 3v2M7 4h2"/><path d="M19 12v2M18 13h2"/>`,
+	"blasphemy": `<path d="M2.5 7v12.3c3.6-.4 6.6.2 9.5 1.8 2.9-1.6 5.9-2.2 9.5-1.8V7" fill="` + icBlue + `" {o}/>` +
+		`<path d="M4 5.2c3.1-.3 5.7.4 8 2V19c-2.3-1.5-4.9-2-8-1.8Z" fill="#fdf8ec" {o}/>` +
+		`<path d="M20 5.2c-3.1-.3-5.7.4-8 2V19c2.3-1.5 4.9-2 8-1.8Z" fill="#fdf8ec" {o}/>` +
+		`<path d="M16 9v3.6" stroke="` + icRed + `" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="15.2" r="1.15" fill="` + icRed + `"/>`,
+
+	"magic": `<g transform="rotate(-45 12 12)"><rect x="2.5" y="10.4" width="15" height="3.2" rx="1.6" fill="#475569" {o}/>` +
+		`<rect x="15" y="10.4" width="5" height="3.2" rx="1.6" fill="` + icGold + `" {o}/></g>` +
+		`<path d="M6.5 3l.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9Z" fill="#fbbf24" stroke="#d97706" stroke-width=".6" stroke-linejoin="round"/>` +
+		`<path d="M18.5 13.5l.7 1.4 1.4.7-1.4.7-.7 1.4-.7-1.4-1.4-.7 1.4-.7Z" fill="#fbbf24" stroke="#d97706" stroke-width=".6" stroke-linejoin="round"/>` +
+		`<path d="M3.6 10.6h2M4.6 9.6v2" stroke="#f59e0b" stroke-width="1.2" stroke-linecap="round"/>`,
+
 	// Moral
-	"sex":        `<path d="M3 18v-8M21 18v-5a3 3 0 0 0-3-3H9v8"/><path d="M3 15h18"/><circle cx="6" cy="10" r="1.6"/>`,
-	"nudity":     `<path d="M9 3 4 6l2 4 2-1v12h8V9l2 1 2-4-5-3a3 3 0 0 1-6 0Z"/><path d="m4 20 16-16"/>`,
-	"lgbt":       `<path d="M3 17a9 9 0 0 1 18 0"/><path d="M6.5 17a5.5 5.5 0 0 1 11 0"/><path d="M10 17a2 2 0 0 1 4 0"/>`,
-	"shocking":   `<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z"/><path d="M10 15a2 2 0 0 0 2 2"/>`,
-	"substances": `<path d="M8 3h8l-1 7a3 3 0 0 1-6 0Z"/><path d="M12 13v7M8.5 20h7"/><path d="M9.2 6.5h5.6"/>`,
-	"temptation": `<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>`,
+	"sex": `<path d="M3 5.5V20M21 15v5" stroke="#92400e" stroke-width="2.2" stroke-linecap="round"/>` +
+		`<rect x="3" y="14" width="18" height="3.2" rx=".8" fill="#93c5fd" {o}/>` +
+		`<rect x="4.6" y="10.2" width="4.6" height="3.8" rx="1.6" fill="#f8fafc" {o}/>` +
+		`<path d="M9.6 14v-2.6A2.6 2.6 0 0 1 12.2 8.8h5.3A3.5 3.5 0 0 1 21 12.3V14Z" fill="` + icBlue + `" {o}/>`,
+
+	"nudity": `<path d="M9 4 4.3 6.6l1.8 3.7 2-1V20h7.8V9.3l2 1 1.8-3.7L15 4c-.6 1.4-1.6 2.1-3 2.1S9.6 5.4 9 4Z" fill="#dbeafe" {o}/>` + slash,
+
+	"lgbt": `<path d="M3.6 17.5a8.4 8.4 0 0 1 16.8 0" fill="none" stroke="` + icRed + `" stroke-width="2"/>` +
+		`<path d="M5.6 17.5a6.4 6.4 0 0 1 12.8 0" fill="none" stroke="#f59e0b" stroke-width="2"/>` +
+		`<path d="M7.6 17.5a4.4 4.4 0 0 1 8.8 0" fill="none" stroke="#22c55e" stroke-width="2"/>` +
+		`<path d="M9.6 17.5a2.4 2.4 0 0 1 4.8 0" fill="none" stroke="` + icBlue + `" stroke-width="2"/>` +
+		`<path d="M1.8 18.4a1.7 1.7 0 0 1 1.9-2 2 2 0 0 1 3.7.3 1.4 1.4 0 0 1 .6 2.6H2.9a1.2 1.2 0 0 1-1.1-.9Z" fill="#fff" {o}/>` +
+		`<path d="M16 18.4a1.7 1.7 0 0 1 1.9-2 2 2 0 0 1 3.7.3 1.4 1.4 0 0 1 .6 2.6h-5.1a1.2 1.2 0 0 1-1.1-.9Z" fill="#fff" {o}/>`,
+
+	"shocking": `<path d="M12 2.8s6.2 6.8 6.2 11.6a6.2 6.2 0 0 1-12.4 0C5.8 9.6 12 2.8 12 2.8Z" fill="` + icRed + `" {o}/>` +
+		`<path d="M9.1 13.4a3.2 3.2 0 0 0 1.4 3" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>`,
+
+	"substances": `<path d="M7.4 3h9.2l-.5 5.9a4.1 4.1 0 0 1-8.2 0Z" fill="#eff6ff"/>` +
+		`<path d="M7.8 7.4h8.4l-.1 1.5a4.1 4.1 0 0 1-8.2 0Z" fill="#dc2626"/>` +
+		`<path d="M7.4 3h9.2l-.5 5.9a4.1 4.1 0 0 1-8.2 0Z" fill="none" {o}/>` +
+		`<path d="M12 13v6.8M8.6 20.2h6.8" fill="none" {o}/>`,
+
+	"temptation": `<path d="M12 20.2s-7.6-4.6-7.6-10.4A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.6 2.5c0 5.8-7.6 10.4-7.6 10.4Z" fill="` + icRed + `" {o}/>` +
+		`<path d="M7.4 9.4a1.9 1.9 0 0 1 1.5-1.2" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`,
+
 	// Games
-	"addiction":    `<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><path d="M12 8v4l3 2"/>`,
-	"pay_to_win":   `<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-1-1.6-1.6-2.8-1.6-1.5 0-2.6.8-2.6 2s1 1.7 2.6 2.1c1.7.4 2.8 1 2.8 2.3s-1.2 2.2-2.8 2.2c-1.3 0-2.5-.6-3-1.7M12 6v1.6M12 16.4V18"/>`,
-	"gambling_mtx": `<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/>`,
-	// Exceptions (positive, rendered green)
-	"no_music":     `<path d="M9 18V5l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/><path d="m3 3 18 18"/>`,
-	"no_profanity": `<path d="M4 5h16v11H9l-5 4Z"/><path d="m3 3 18 18"/>`,
-	"no_romance":   `<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/><path d="m3 3 18 18"/>`,
+	"addiction": `<path d="M20.6 12.4a8.6 8.6 0 1 1-2.6-6.2" fill="none" stroke="` + icBlue + `" stroke-width="2.2" stroke-linecap="round"/>` +
+		`<path d="M18.4 2.6l-.3 3.9-3.8-.4" fill="none" stroke="` + icBlue + `" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+		`<circle cx="12" cy="12.4" r="5.8" fill="#eff6ff" {o}/>` +
+		`<path d="M12 9v3.6l2.4 1.6" fill="none" {o}/>`,
+
+	"pay_to_win": `<circle cx="12" cy="12" r="8.8" fill="` + icGold + `" {o}/>` +
+		`<circle cx="12" cy="12" r="6.6" fill="none" stroke="#ca8a04" stroke-width="1.1"/>` +
+		`<path d="M14.3 9.6c-.4-.8-1.3-1.3-2.3-1.3-1.3 0-2.2.7-2.2 1.7s.8 1.4 2.2 1.7c1.4.3 2.3.8 2.3 1.9s-1 1.8-2.3 1.8c-1.1 0-2-.5-2.5-1.4M12 7v1.3M12 15.4v1.4" fill="none" {o}/>`,
+
+	"gambling_mtx": `<path d="M12 3.3 20.2 7.4 12 11.5 3.8 7.4Z" fill="#fff" {o}/>` +
+		`<path d="M3.8 7.4v8.9l8.2 4.3v-9.1Z" fill="#f1f5f9" {o}/>` +
+		`<path d="M20.2 7.4v8.9L12 20.6v-9.1Z" fill="#e2e8f0" {o}/>` +
+		`<g fill="` + icOutline + `"><ellipse cx="12" cy="7.4" rx="1.1" ry=".7"/><circle cx="6.4" cy="11" r=".9"/><circle cx="9.4" cy="16" r=".9"/>` +
+		`<circle cx="14.6" cy="16" r=".9"/><circle cx="17.6" cy="11" r=".9"/><circle cx="16.1" cy="13.5" r=".9"/></g>`,
+
+	// Exceptions (positive)
+	"no_music": `<path d="M9 17V6.2l10-2V15" fill="none" {o}/>` +
+		`<path d="M9 6.2l10-2v2.6L9 8.8Z" fill="` + icBlue + `" {o}/>` +
+		`<circle cx="6.6" cy="17" r="2.4" fill="` + icBlue + `" {o}/><circle cx="16.6" cy="15" r="2.4" fill="` + icBlue + `" {o}/>` + slash,
+
+	"no_profanity": `<path d="M4.2 5.2h15.6a1.7 1.7 0 0 1 1.7 1.7v8a1.7 1.7 0 0 1-1.7 1.7H10l-4.6 3.6v-3.6H4.2a1.7 1.7 0 0 1-1.7-1.7v-8a1.7 1.7 0 0 1 1.7-1.7Z" fill="#e0ecff" {o}/>` +
+		`<g fill="#334155"><circle cx="8" cy="10.9" r="1.15"/><circle cx="12" cy="10.9" r="1.15"/><circle cx="16" cy="10.9" r="1.15"/></g>` + slash,
+
+	"no_romance": `<path d="M12 20.2s-7.6-4.6-7.6-10.4A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.6 2.5c0 5.8-7.6 10.4-7.6 10.4Z" fill="#f87171" {o}/>` + slash,
 }
 
 // defaultFlagIcon is used for flags added later in the admin without an icon.
-const defaultFlagIcon = `<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.4v.1"/>`
+var defaultFlagIcon = `<circle cx="12" cy="12" r="8.8" fill="#fde68a" {o}/><path d="M12 7.6v5.4" stroke="` + icOutline + `" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.3" r="1.2" fill="` + icOutline + `"/>`
 
 // FlagIcon returns the inline SVG for a guide flag key (decorative; the
 // surrounding element carries the accessible label).
@@ -39,5 +102,5 @@ func FlagIcon(key string) template.HTML {
 	if !ok {
 		inner = defaultFlagIcon
 	}
-	return template.HTML(`<svg class="flag-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">` + inner + `</svg>`)
+	return template.HTML(`<svg class="flag-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">` + o.Replace(inner) + `</svg>`)
 }
