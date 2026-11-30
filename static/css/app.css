@@ -2668,6 +2668,8 @@ textarea {
 .flag-tip {
   position: fixed;
   z-index: 1000;
+  /* Natural width (not squeezed by its old position near a screen edge), capped. */
+  width: max-content;
   max-width: min(18rem, calc(100vw - 16px));
   padding: 0.5rem 0.65rem;
   border-radius: 0.6rem;
