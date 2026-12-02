@@ -351,12 +351,13 @@ func (r *Repo) ApproveReview(ctx context.Context, reviewID, adminUserID int64) (
 
 	var currentRaw []byte
 	var isFeatured bool
+	var featuredOrder int
 	err = tx.QueryRow(ctx, `
-		SELECT flags, is_featured
+		SELECT flags, is_featured, featured_order
 		FROM works
 		WHERE id = $1
 		FOR UPDATE
-	`, workID).Scan(&currentRaw, &isFeatured)
+	`, workID).Scan(&currentRaw, &isFeatured, &featuredOrder)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, "", ErrNotFound
 	}
@@ -371,6 +372,14 @@ func (r *Repo) ApproveReview(ctx context.Context, reviewID, adminUserID int64) (
 
 	consensus := weightedConsensus(currentFlags, votes)
 	maxLevel := catalog.ComputeMaxLevel(consensus)
+	// A work at level 2+ loses featured placement. Values are passed as
+	// explicitly typed parameters; reusing $maxLevel inside CASE WHEN makes
+	// Postgres deduce inconsistent types (SQLSTATE 42P08).
+	newFeatured := isFeatured && maxLevel < 2
+	newFeaturedOrder := featuredOrder
+	if maxLevel >= 2 {
+		newFeaturedOrder = 0
+	}
 	flagsJSON, err := json.Marshal(consensus)
 	if err != nil {
 		return 0, "", fmt.Errorf("encoding consensus flags: %w", err)
@@ -380,13 +389,13 @@ func (r *Repo) ApproveReview(ctx context.Context, reviewID, adminUserID int64) (
 		UPDATE works
 		SET flags = $2::jsonb,
 		    max_level = $3,
-		    is_featured = CASE WHEN $3 >= 2 THEN FALSE ELSE is_featured END,
-		    featured_order = CASE WHEN $3 >= 2 THEN 0 ELSE featured_order END,
+		    is_featured = $4,
+		    featured_order = $5,
 		    guide_version = guide_version + 1,
 		    updated_at = NOW()
 		WHERE id = $1
 		RETURNING slug
-	`, workID, flagsJSON, maxLevel).Scan(&slug)
+	`, workID, flagsJSON, maxLevel, newFeatured, newFeaturedOrder).Scan(&slug)
 	if err != nil {
 		return 0, "", fmt.Errorf("applying review consensus to work %d: %w", workID, err)
 	}
