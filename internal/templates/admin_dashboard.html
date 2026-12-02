@@ -19,12 +19,19 @@
     {{end}}
   </div>
   <div class="adm-card">
+    <span class="adm-card-num">{{.Counts.PendingReviews}}</span>
+    <span class="adm-card-label">{{.T "admin.dashboard.pending_reviews"}}</span>
+    {{if gt .Counts.PendingReviews 0}}
+      <a class="btn btn-secondary btn-sm adm-card-action" href="{{.BasePath}}/admin/queue?tab=reviews">{{.T "admin.dashboard.review_reviews"}}</a>
+    {{end}}
+  </div>
+  <div class="adm-card">
     <span class="adm-card-num" data-approved-recent>{{.ApprovedRecent}}</span>
     <span class="adm-card-label">{{.T "admin.dashboard.approved_recent"}}</span>
   </div>
 </div>
 
-{{if and (eq .Counts.PendingSubmissions 0) (eq .Counts.PendingReports 0)}}
+{{if and (eq .Counts.PendingSubmissions 0) (eq .Counts.PendingReports 0) (eq .Counts.PendingReviews 0)}}
   <div class="adm-empty">{{.T "admin.dashboard.queue_clear"}}</div>
 {{end}}
 

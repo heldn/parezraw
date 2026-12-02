@@ -82,7 +82,17 @@
     data-empty-text="{{.T "submit.lookup_empty"}}"
     data-error-text="{{.T "submit.lookup_error"}}"
   ></div>
-  <div class="lookup-results" data-lookup-results></div>
+  <div
+    class="lookup-results"
+    data-lookup-local
+    data-review-text="{{.T "work.review_cta_link"}}"
+  ></div>
+  <div
+    class="lookup-results"
+    data-lookup-results
+    data-existing-text="{{.T "submit.lookup_existing"}}"
+    data-open-text="{{.T "submit.lookup_open"}}"
+  ></div>
     {{end}}
   </section>
 

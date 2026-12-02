@@ -1,4 +1,10 @@
 {{define "content"}}
+{{if .Exists}}
+  <div class="alert alert-warning">
+    {{.T "work.exists_notice"}}
+    <a href="#reviews">{{.T "work.review_cta_link"}}</a>
+  </div>
+{{end}}
 {{if .Reported}}
   <div class="alert alert-success">{{.T "report.success"}}</div>
 {{end}}
@@ -145,6 +151,85 @@
     </section>
     <script id="work-card-data" type="application/json">{{.CardJSON}}</script>
     {{end}}
+
+    <section id="reviews" class="panel">
+      <h2 class="panel-title">{{.T "work.reviews_title"}}</h2>
+      {{if .ReviewPending}}
+        <div class="alert alert-success">{{.T "work.review_success"}}</div>
+      {{end}}
+      {{if .ReviewError}}
+        <div class="alert alert-danger">{{.ReviewError}}</div>
+      {{end}}
+
+      {{if .Reviews}}
+        <div class="flags-list">
+          {{range .Reviews}}
+            <div class="flag-item">
+              <div class="flag-item-head">
+                <strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}</strong>
+                <span class="badge badge-media">
+                  {{if eq .Role "admin"}}{{$.T "work.review_role_admin"}}
+                  {{else if eq .Role "moderator"}}{{$.T "work.review_role_moderator"}}
+                  {{else}}{{$.T "work.review_role_helper"}}{{end}}
+                </span>
+              </div>
+              <div class="work-card-badges">
+                {{range $k, $v := .Flags}}
+                  <span class="badge {{levelClass $v.Level}}">{{$k}}: {{$v.Level}}</span>
+                {{end}}
+              </div>
+              {{if .Note}}<p class="flag-note">{{.Note}}</p>{{end}}
+            </div>
+          {{end}}
+        </div>
+      {{else}}
+        <p class="work-card-sub" style="margin: 0;">{{.T "work.review_none"}}</p>
+      {{end}}
+
+      {{if .ReviewSignedIn}}
+        {{if .MyReview}}
+          <p class="work-card-sub">
+            {{$.T "work.review_your_status"}}:
+            {{if eq .MyReview.Status "pending"}}{{$.T "work.review_status_pending"}}
+            {{else if eq .MyReview.Status "approved"}}{{$.T "work.review_status_approved"}}
+            {{else}}{{$.T "work.review_status_rejected"}}{{end}}
+          </p>
+        {{end}}
+        <form class="form-stack" method="post" action="{{.LocalePrefix}}/work/{{.Work.Slug}}/review">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <p class="work-card-sub" style="margin: 0;">{{.T "work.review_help"}}</p>
+          <details open>
+            <summary class="field-label" style="cursor: pointer;">{{.T "work.review_flags_title"}}</summary>
+            <div class="form-stack" style="margin-top: 0.75rem;">
+              {{range .ReviewFlags}}
+                <div class="flag-input-row">
+                  <span>{{.Label}}</span>
+                  <select class="field-select" name="flag_{{.Key}}" aria-label="{{.Label}}">
+                    <option value="">—</option>
+                    <option value="0" {{if eq .Level 0}}selected{{end}}>{{$.T "level.0.short"}}</option>
+                    <option value="1" {{if eq .Level 1}}selected{{end}}>{{$.T "level.1.short"}}</option>
+                    <option value="2" {{if eq .Level 2}}selected{{end}}>{{$.T "level.2.short"}}</option>
+                    <option value="3" {{if eq .Level 3}}selected{{end}}>{{$.T "level.3.short"}}</option>
+                  </select>
+                  <input class="field-input" type="text" name="note_{{.Key}}" value="{{.Note}}" maxlength="240" placeholder="{{$.T "submit.note_placeholder"}}">
+                </div>
+              {{end}}
+            </div>
+          </details>
+          <div class="field-group">
+            <label class="field-label" for="review-note">{{.T "work.review_note_label"}}</label>
+            <textarea id="review-note" class="field-textarea" name="review_note" rows="3" maxlength="1000" placeholder="{{.T "work.review_note_placeholder"}}"></textarea>
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary">{{.T "work.review_submit"}}</button>
+          </div>
+        </form>
+      {{else}}
+        <p class="work-card-sub" style="margin: 0;">
+          <a href="{{.LocalePrefix}}/login">{{.T "work.review_login_cta"}}</a>
+        </p>
+      {{end}}
+    </section>
 
     {{if .Work.Helpers}}
       <section class="panel">

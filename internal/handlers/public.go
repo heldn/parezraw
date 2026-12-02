@@ -125,6 +125,14 @@ type workDetailView struct {
 	ReportFlags       []workFlagItem
 	Reported          bool
 	ReportError       string
+
+	Reviews        []moderation.Review
+	MyReview       *moderation.Review
+	ReviewFlags    []reviewFlagField
+	ReviewSignedIn bool
+	ReviewPending  bool
+	ReviewError    string
+	Exists         bool
 }
 
 type guideLevelView struct {
@@ -474,6 +482,9 @@ func (s *server) handleWorkDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	reported := r.URL.Query().Get("reported") == "1"
 	view := s.buildWorkDetailView(r, *work, guideFlags, reported, "")
+	s.attachReviews(r, &view, *work, guideFlags)
+	view.ReviewPending = r.URL.Query().Get("review") == "1"
+	view.Exists = r.URL.Query().Get("exists") == "1"
 	s.renderer.Render(w, http.StatusOK, "work.html", view)
 }
 

@@ -243,20 +243,44 @@
     });
   });
 
-  // Submit page: external metadata lookup + optional draft translation
+  // Submit page: live preview while typing. Local matches render instantly
+  // (free pg_trgm search); external sources are debounced and aborted when the
+  // query changes, so rate limits only see one request per settled query.
   var lookupBtn = document.querySelector("[data-lookup-btn]");
   if (lookupBtn) {
     var lookupInput = document.querySelector("[data-lookup-query]");
+    var lookupLocalEl = document.querySelector("[data-lookup-local]");
     var lookupResultsEl = document.querySelector("[data-lookup-results]");
     var lookupStatusEl = document.querySelector("[data-lookup-status]");
     var mediaSelect = document.querySelector("[name='media_type']");
 
+    var localTimer = null;
+    var externalTimer = null;
+    var externalController = null;
+
+    function el(tag, cls) {
+      var node = document.createElement(tag);
+      if (cls) node.className = cls;
+      return node;
+    }
+
+    function text(node, val) {
+      node.textContent = val || "";
+      return node;
+    }
+
     function setField(name, val) {
-      var el = document.querySelector("[name='" + name + "']");
-      if (el && val !== undefined && val !== null && val !== "") {
-        el.value = String(val);
+      var elx = document.querySelector("[name='" + name + "']");
+      if (elx && val !== undefined && val !== null && val !== "") {
+        elx.value = String(val);
       }
     }
+
+    var texts = {
+      review: (lookupLocalEl && lookupLocalEl.dataset.reviewText) || "",
+      open: (lookupResultsEl && lookupResultsEl.dataset.openText) || "",
+      existing: (lookupResultsEl && lookupResultsEl.dataset.existingText) || ""
+    };
 
     function applyLookup(item) {
       setField("media_type", item.media_type);
@@ -307,74 +331,147 @@
         .catch(function () { /* optional helper; ignore failures */ });
     }
 
-    function runLookup() {
-      var q = lookupInput ? lookupInput.value.trim() : "";
-      var mt = mediaSelect ? mediaSelect.value : "anime";
-      if (!q || !lookupResultsEl) return;
-
-      if (lookupStatusEl) lookupStatusEl.textContent = "...";
-      fetch(BASE + "/api/lookup?type=" + encodeURIComponent(mt) + "&q=" + encodeURIComponent(q), {
-        headers: { Accept: "application/json" }
-      })
-        .then(function (resp) {
-          if (!resp.ok) throw new Error("lookup error");
-          return resp.json();
-        })
-        .then(function (data) {
-          lookupResultsEl.textContent = "";
-          var list = Array.isArray(data.results) ? data.results : [];
-          if (list.length === 0) {
-            if (lookupStatusEl) lookupStatusEl.textContent = lookupStatusEl.dataset.emptyText || "";
-            return;
-          }
-          if (lookupStatusEl) lookupStatusEl.textContent = "";
-          list.forEach(function (item) {
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "lookup-card";
-
-            if (item.poster_url) {
-              var img = document.createElement("img");
-              img.className = "lookup-thumb";
-              img.src = item.poster_url;
-              img.alt = "";
-              btn.appendChild(img);
-            }
-
-            var info = document.createElement("div");
-            var t = document.createElement("div");
-            t.style.fontWeight = "700";
-            t.textContent = item.title_en || item.title_romaji || item.title_ja || item.external_id;
-            info.appendChild(t);
-
-            var sub = document.createElement("div");
-            sub.className = "live-sub";
-            var bits = [];
-            if (item.release_year) bits.push(String(item.release_year));
-            if (item.length_label) bits.push(item.length_label);
-            if (item.external_source) bits.push(item.external_source);
-            sub.textContent = bits.join(" • ");
-            info.appendChild(sub);
-
-            btn.appendChild(info);
-            btn.addEventListener("click", function () {
-              applyLookup(item);
-            });
-            lookupResultsEl.appendChild(btn);
-          });
-        })
-        .catch(function () {
-          lookupResultsEl.textContent = "";
-          if (lookupStatusEl) lookupStatusEl.textContent = lookupStatusEl.dataset.errorText || "";
-        });
+    function posterThumb(src) {
+      if (!src) return null;
+      var img = el("img", "lookup-thumb");
+      img.src = src;
+      img.alt = "";
+      return img;
     }
 
-    lookupBtn.addEventListener("click", runLookup);
+    function titleBits(item, extraSource) {
+      var bits = [];
+      if (item.release_year) bits.push(String(item.release_year));
+      if (item.media_label) bits.push(item.media_label);
+      if (extraSource) bits.push(extraSource);
+      return bits.join(" \u2022 ");
+    }
+
+    // Local (or already-cataloged) cards link to the work page instead of
+    // re-adding the work: open the page, then rate it.
+    function appendReviewLink(info, url) {
+      var review = el("a", "lookup-review-link");
+      review.href = url;
+      review.textContent = texts.review;
+      info.appendChild(review);
+    }
+
+    function renderLocalCard(container, item) {
+      var card = el("a", "lookup-card lookup-card-existing");
+      card.href = item.url;
+      var thumb = posterThumb(item.poster_path ? BASE + item.poster_path : "");
+      if (thumb) card.appendChild(thumb);
+      var info = el("div");
+      var open = el("span", "lookup-open");
+      open.textContent = item.title || item.alt_title || item.slug;
+      info.appendChild(open);
+      info.appendChild(text(el("div", "live-sub"), titleBits(item, item.level_label)));
+      appendReviewLink(info, item.review_url || item.url + "?review=1#reviews");
+      card.appendChild(info);
+      container.appendChild(card);
+    }
+
+    function renderExternalNew(container, item) {
+      var btn = el("button", "lookup-card");
+      btn.type = "button";
+      var thumb = posterThumb(item.poster_url);
+      if (thumb) btn.appendChild(thumb);
+      var info = el("div");
+      info.appendChild(text(el("div"), item.title_en || item.title_romaji || item.title_ja || item.external_id));
+      info.appendChild(text(el("div", "live-sub"), titleBits(item, item.external_source)));
+      btn.appendChild(info);
+      btn.addEventListener("click", function () { applyLookup(item); });
+      container.appendChild(btn);
+    }
+
+    function renderExternalExisting(container, item) {
+      var card = el("div", "lookup-card lookup-card-existing");
+      var info = el("div");
+      info.appendChild(text(el("div"), item.existing_title || item.title_en || item.title_romaji));
+      info.appendChild(text(el("div", "live-sub"), texts.existing));
+      var open = el("a", "lookup-open");
+      open.href = item.existing_url;
+      open.textContent = texts.open;
+      info.appendChild(open);
+      appendReviewLink(info, item.existing_review_url);
+      card.appendChild(info);
+      container.appendChild(card);
+    }
+
+    function runLocal() {
+      var q = lookupInput ? lookupInput.value.trim() : "";
+      var mt = mediaSelect ? mediaSelect.value : "anime";
+      if (!lookupLocalEl) return;
+      clearTimeout(localTimer);
+      if (!q) { lookupLocalEl.textContent = ""; return; }
+      localTimer = setTimeout(function () {
+        fetch(BASE + "/api/search?q=" + encodeURIComponent(q) + "&type=" + encodeURIComponent(mt) + "&limit=5", {
+          headers: { Accept: "application/json" }
+        })
+          .then(function (resp) { return resp.ok ? resp.json() : { results: [] }; })
+          .then(function (data) {
+            if (externalController) return; // external response will carry fresh locals
+            var list = Array.isArray(data.results) ? data.results : [];
+            lookupLocalEl.textContent = "";
+            list.forEach(function (item) { renderLocalCard(lookupLocalEl, item); });
+          })
+          .catch(function () { /* preview only; silent */ });
+      }, 120);
+    }
+
+    function runExternal() {
+      var q = lookupInput ? lookupInput.value.trim() : "";
+      var mt = mediaSelect ? mediaSelect.value : "anime";
+      if (!lookupResultsEl) return;
+      clearTimeout(externalTimer);
+      if (externalController) { externalController.abort(); externalController = null; }
+      lookupResultsEl.textContent = "";
+      if (q.length < 3) return;
+      externalTimer = setTimeout(function () {
+        if (lookupStatusEl) lookupStatusEl.textContent = "...";
+        externalController = new AbortController();
+        fetch(BASE + "/api/lookup?type=" + encodeURIComponent(mt) + "&q=" + encodeURIComponent(q), {
+          headers: { Accept: "application/json" },
+          signal: externalController.signal
+        })
+          .then(function (resp) {
+            if (!resp.ok) throw new Error("lookup error");
+            return resp.json();
+          })
+          .then(function (data) {
+            externalController = null;
+            if (lookupStatusEl) lookupStatusEl.textContent = "";
+            lookupResultsEl.textContent = "";
+            var list = Array.isArray(data.results) ? data.results : [];
+            if (list.length === 0 && lookupLocalEl && !lookupLocalEl.children.length) {
+              if (lookupStatusEl) lookupStatusEl.textContent = lookupStatusEl.dataset.emptyText || "";
+              return;
+            }
+            list.forEach(function (item) {
+              if (item.existing_slug) renderExternalExisting(lookupResultsEl, item);
+              else renderExternalNew(lookupResultsEl, item);
+            });
+          })
+          .catch(function (err) {
+            if (err && err.name === "AbortError") return;
+            lookupResultsEl.textContent = "";
+            if (lookupStatusEl) lookupStatusEl.textContent = lookupStatusEl.dataset.errorText || "";
+          });
+      }, 500);
+    }
+
+    function runAll() {
+      runLocal();
+      runExternal();
+    }
+
+    lookupBtn.addEventListener("click", runAll);
     if (lookupInput) {
+      lookupInput.addEventListener("input", runAll);
       lookupInput.addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
           e.preventDefault();
-          runLookup();
+          runAll();
         }
       });
     }

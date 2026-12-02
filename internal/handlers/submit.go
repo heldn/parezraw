@@ -207,6 +207,13 @@ func (s *server) handleSubmitPost(w http.ResponseWriter, r *http.Request) {
 		cleanupPendingPoster(s.deps.DataDir, payload.PosterURL)
 		switch {
 		case errors.Is(err, moderation.ErrDuplicateExternalWork):
+			// Guide the submitter to the existing work instead of re-adding it.
+			if s.deps.Catalog != nil && payload.ExternalSource != "" && payload.ExternalSource != "manual" {
+				if wk, lookupErr := s.deps.Catalog.GetByExternal(r.Context(), payload.ExternalSource, payload.ExternalID); lookupErr == nil {
+					http.Redirect(w, r, s.pagePrefix(r.Context())+"/work/"+url.PathEscape(wk.Slug)+"?exists=1#reviews", http.StatusSeeOther)
+					return
+				}
+			}
 			view := s.buildSubmitView(r, form, guideFlags, "", "", false, s.t(r, "error.duplicate_work"))
 			s.renderer.Render(w, http.StatusConflict, "submit.html", view)
 		case errors.Is(err, moderation.ErrInvalidSubmission),
@@ -224,24 +231,89 @@ func (s *server) handleSubmitPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, s.pagePrefix(r.Context())+"/submit?submitted=1", http.StatusSeeOther)
 }
 
+type lookupLocalItem struct {
+	ID          int64  `json:"id"`
+	Slug        string `json:"slug"`
+	Title       string `json:"title"`
+	AltTitle    string `json:"alt_title,omitempty"`
+	MediaType   string `json:"media_type"`
+	MediaLabel  string `json:"media_type_label"`
+	ReleaseYear int    `json:"release_year,omitempty"`
+	PosterURL   string `json:"poster_url,omitempty"`
+	MaxLevel    int16  `json:"max_level"`
+	LevelLabel  string `json:"level_label"`
+	URL         string `json:"url"`
+	ReviewURL   string `json:"review_url"`
+}
+
+// lookupExternalItem is an upstream hit annotated with whether the work is
+// already cataloged locally.
+type lookupExternalItem struct {
+	metadata.LookupResult
+	ExistingSlug      string `json:"existing_slug,omitempty"`
+	ExistingTitle     string `json:"existing_title,omitempty"`
+	ExistingAltTitle  string `json:"existing_alt_title,omitempty"`
+	ExistingMaxLevel  int16  `json:"existing_max_level,omitempty"`
+	ExistingURL       string `json:"existing_url,omitempty"`
+	ExistingReviewURL string `json:"existing_review_url,omitempty"`
+}
+
 func (s *server) handleAPILookup(w http.ResponseWriter, r *http.Request) {
 	if s.deps.LookupLimiter != nil && !s.deps.LookupLimiter.Allow(clientIP(r)) {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "rate limit exceeded"})
-		return
-	}
-	if s.deps.Metadata == nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "metadata lookup unavailable"})
 		return
 	}
 
 	mediaType := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("type")))
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"results": []metadata.LookupResult{}})
+		writeJSON(w, http.StatusOK, map[string]any{"results": []metadata.LookupResult{}, "local": []any{}})
 		return
 	}
 
-	results, err := s.deps.Metadata.Search(r.Context(), mediaType, query)
+	ctx := r.Context()
+	loc := i18n.LocaleFromContext(ctx)
+	prefix := s.pagePrefix(ctx)
+
+	// Local matches are instant and free, so the preview can render them
+	// before (or without) any external request.
+	localItems := make([]lookupLocalItem, 0, 5)
+	if s.deps.Catalog != nil {
+		works, err := s.deps.Catalog.SearchWorks(ctx, catalog.SearchFilter{Query: query, MediaType: mediaType, Limit: 5})
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "local search failed"})
+			return
+		}
+		for _, wk := range works {
+			title, alt := pickLocalizedTitle(loc, wk)
+			poster := ""
+			if wk.PosterPath != "" {
+				poster = s.deps.BasePath + wk.PosterPath
+			}
+			workURL := prefix + "/work/" + url.PathEscape(wk.Slug)
+			localItems = append(localItems, lookupLocalItem{
+				ID:          wk.ID,
+				Slug:        wk.Slug,
+				Title:       title,
+				AltTitle:    alt,
+				MediaType:   wk.MediaType,
+				MediaLabel:  s.tLoc(loc, "media."+wk.MediaType),
+				ReleaseYear: wk.ReleaseYear,
+				PosterURL:   poster,
+				MaxLevel:    wk.MaxLevel,
+				LevelLabel:  s.tLoc(loc, fmt.Sprintf("level.%d.short", wk.MaxLevel)),
+				URL:         workURL,
+				ReviewURL:   workURL + "?review=1#reviews",
+			})
+		}
+	}
+
+	if s.deps.Metadata == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"results": []any{}, "local": localItems})
+		return
+	}
+
+	results, err := s.deps.Metadata.Search(ctx, mediaType, query)
 	if err != nil {
 		switch {
 		case errors.Is(err, metadata.ErrUnsupportedMediaType):
@@ -256,7 +328,29 @@ func (s *server) handleAPILookup(w http.ResponseWriter, r *http.Request) {
 	if results == nil {
 		results = []metadata.LookupResult{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	if len(results) > 5 {
+		results = results[:5]
+	}
+
+	// Annotate upstream hits that already exist locally so the preview can
+	// guide the submitter to the work page instead of re-adding a duplicate.
+	external := make([]lookupExternalItem, 0, len(results))
+	for _, item := range results {
+		annotated := lookupExternalItem{LookupResult: item}
+		if s.deps.Catalog != nil && item.ExternalSource != "" && item.ExternalID != "" {
+			if wk, err := s.deps.Catalog.GetByExternal(ctx, item.ExternalSource, item.ExternalID); err == nil {
+				workURL := prefix + "/work/" + url.PathEscape(wk.Slug)
+				annotated.ExistingSlug = wk.Slug
+				annotated.ExistingTitle, annotated.ExistingAltTitle = pickLocalizedTitle(loc, *wk)
+				annotated.ExistingMaxLevel = wk.MaxLevel
+				annotated.ExistingURL = workURL
+				annotated.ExistingReviewURL = workURL + "?review=1#reviews"
+			}
+		}
+		external = append(external, annotated)
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"results": external, "local": localItems})
 }
 
 func (s *server) handleAPITranslateDraft(w http.ResponseWriter, r *http.Request) {

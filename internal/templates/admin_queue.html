@@ -4,7 +4,7 @@
 {{if .WarnMsg}}<div class="alert alert-warning">{{.WarnMsg}}</div>{{end}}
 
 <div class="adm-tabs" role="tablist">
-  <a class="adm-tab {{if ne .Tab "reports"}}active{{end}}" href="{{.BasePath}}/admin/queue" role="tab" aria-selected="{{if ne .Tab "reports"}}true{{else}}false{{end}}">
+  <a class="adm-tab {{if eq .Tab "submissions"}}active{{end}}" href="{{.BasePath}}/admin/queue" role="tab" aria-selected="{{if eq .Tab "submissions"}}true{{else}}false{{end}}">
     {{.T "admin.queue.tab_submissions"}}
     {{if gt .Counts.PendingSubmissions 0}}<span class="adm-badge">{{.Counts.PendingSubmissions}}</span>{{end}}
   </a>
@@ -12,9 +12,49 @@
     {{.T "admin.queue.tab_reports"}}
     {{if gt .Counts.PendingReports 0}}<span class="adm-badge">{{.Counts.PendingReports}}</span>{{end}}
   </a>
+  <a class="adm-tab {{if eq .Tab "reviews"}}active{{end}}" href="{{.BasePath}}/admin/queue?tab=reviews" role="tab" aria-selected="{{if eq .Tab "reviews"}}true{{else}}false{{end}}">
+    {{.T "admin.queue.tab_reviews"}}
+    {{if gt .Counts.PendingReviews 0}}<span class="adm-badge">{{.Counts.PendingReviews}}</span>{{end}}
+  </a>
 </div>
 
-{{if eq .Tab "reports"}}
+{{if eq .Tab "reviews"}}
+  {{if .Reviews}}
+    <div class="adm-list">
+      {{range .Reviews}}
+        <div class="adm-row">
+          <span class="adm-row-main">
+            <span class="adm-row-title">{{if .WorkTitle}}{{.WorkTitle}}{{else}}{{.WorkSlug}}{{end}}</span>
+            <span class="adm-row-sub">
+              {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Username}}{{end}}
+              {{if eq .Role "admin"}} · {{$.T "work.review_role_admin"}}
+              {{else if eq .Role "moderator"}} · {{$.T "work.review_role_moderator"}}
+              {{else}} · {{$.T "work.review_role_helper"}}{{end}}
+              {{if .ApprovedReviews}} · {{$.T "admin.queue.approved_reviews"}} {{.ApprovedReviews}}{{end}}
+              {{if .CreatedAt}} · {{.CreatedAt.Format "2006-01-02"}}{{end}}
+            </span>
+            {{if .Note}}<span class="adm-row-sub">{{.Note}}</span>{{end}}
+          </span>
+          <span class="adm-row-side">
+            {{range $k, $v := .Flags}}
+              <span class="badge {{levelClass $v.Level}}">{{$k}}: {{$v.Level}}</span>
+            {{end}}
+            <form class="admin-inline-form" method="post" action="{{$.BasePath}}/admin/reviews/{{.ID}}/approve">
+              <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+              <button type="submit" class="btn btn-primary btn-sm" data-confirm data-confirm-msg="{{$.T "admin.queue.approve_review_confirm"}}">{{$.T "admin.queue.approve_review"}}</button>
+            </form>
+            <form class="admin-inline-form" method="post" action="{{$.BasePath}}/admin/reviews/{{.ID}}/reject">
+              <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+              <button type="submit" class="btn btn-secondary btn-sm" data-confirm data-confirm-msg="{{$.T "admin.queue.reject_review_confirm"}}">{{$.T "admin.queue.reject_review"}}</button>
+            </form>
+          </span>
+        </div>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="adm-empty">{{.T "admin.queue.empty_reviews"}}</div>
+  {{end}}
+{{else if eq .Tab "reports"}}
   {{if .Reports}}
     <div class="adm-list">
       {{range .Reports}}

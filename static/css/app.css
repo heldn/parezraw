@@ -1041,6 +1041,32 @@ textarea {
   transform: translateY(-1px);
 }
 
+.lookup-card-existing {
+  cursor: default;
+  text-decoration: none;
+}
+
+.lookup-card-existing:hover {
+  transform: none;
+}
+
+.lookup-card-existing .lookup-open {
+  font-weight: 700;
+  color: var(--text-strong);
+  text-decoration: none;
+}
+
+.lookup-card-existing:hover .lookup-open,
+.lookup-card-existing:hover .lookup-review-link {
+  text-decoration: underline;
+}
+
+.lookup-review-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .lookup-thumb {
   width: 3rem;
   height: 4.2rem;

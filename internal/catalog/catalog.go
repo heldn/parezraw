@@ -387,6 +387,28 @@ func (r *Repo) GetBySlug(ctx context.Context, slug string) (*Work, error) {
 	return &w, nil
 }
 
+// GetByExternal loads an approved work by its upstream source and ID so
+// submitters can be guided to the existing page instead of re-adding it.
+func (r *Repo) GetByExternal(ctx context.Context, source, externalID string) (*Work, error) {
+	if err := r.ensureDB(); err != nil {
+		return nil, err
+	}
+	source = strings.ToLower(strings.TrimSpace(source))
+	externalID = strings.TrimSpace(externalID)
+	if source == "" || externalID == "" {
+		return nil, ErrNotFound
+	}
+	sql := `SELECT ` + workSelectColumns + ` FROM works WHERE external_source = $1 AND external_id = $2 AND status = 'approved'`
+	w, err := scanWork(r.db.QueryRow(ctx, sql, source, externalID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("loading work %s:%s: %w", source, externalID, err)
+	}
+	return &w, nil
+}
+
 // GetByID loads a work by primary key regardless of status; used by the admin dashboard
 // to preserve existing featured/Kurdolphin state on edit approvals.
 func (r *Repo) GetByID(ctx context.Context, id int64) (*Work, error) {

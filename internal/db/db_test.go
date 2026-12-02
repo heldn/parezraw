@@ -74,6 +74,7 @@ func TestConnectAndMigrate(t *testing.T) {
 		"sessions",
 		"app_settings",
 		"api_cache",
+		"work_reviews",
 	}
 	for _, tbl := range expectedTables {
 		var exists bool

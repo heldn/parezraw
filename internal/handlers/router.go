@@ -101,6 +101,7 @@ func NewRouter(deps Deps) http.Handler {
 			account.Use(srv.requireUserPage)
 			account.Get("/account", srv.handleAccountGet)
 			account.Post("/account/password", srv.handleAccountPasswordPost)
+			account.Post("/work/{slug}/review", srv.handleCreateReview)
 		})
 
 		app.Group(func(admin chi.Router) {
@@ -116,6 +117,8 @@ func NewRouter(deps Deps) http.Handler {
 			admin.Post("/admin/submissions/{id}/ai-review", srv.handleAdminAIReview)
 			admin.Post("/admin/submissions/{id}/signals", srv.handleAdminSignals)
 			admin.Post("/admin/reports/{id}/resolve", srv.handleAdminResolve)
+			admin.Post("/admin/reviews/{id}/approve", srv.handleAdminApproveReview)
+			admin.Post("/admin/reviews/{id}/reject", srv.handleAdminRejectReview)
 			admin.Post("/admin/featured", srv.handleAdminFeatured)
 			admin.Post("/admin/flags", srv.handleAdminFlags)
 			admin.Post("/admin/settings", srv.handleAdminSettings)

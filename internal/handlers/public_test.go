@@ -235,6 +235,37 @@ func (m *fakeModeration) CountPendingReports(_ context.Context) (int, error) {
 	return len(m.reports), nil
 }
 
+func (m *fakeModeration) CountPendingReviews(_ context.Context) (int, error) {
+	return 0, nil
+}
+
+func (m *fakeModeration) ListPendingReviews(_ context.Context, _ int) ([]moderation.Review, error) {
+	return nil, nil
+}
+
+func (m *fakeModeration) UpsertReview(_ context.Context, _, _ int64, flags map[string]catalog.FlagEntry, _ string) (int64, error) {
+	if err := catalog.ValidateFlags(flags, m.validFlags); err != nil {
+		return 0, err
+	}
+	return 1, nil
+}
+
+func (m *fakeModeration) GetReviewForUser(_ context.Context, _, _ int64) (*moderation.Review, error) {
+	return nil, moderation.ErrNotFound
+}
+
+func (m *fakeModeration) ListApprovedReviews(_ context.Context, _ int64, _ int) ([]moderation.Review, error) {
+	return nil, nil
+}
+
+func (m *fakeModeration) ApproveReview(_ context.Context, _, _ int64) (int64, string, error) {
+	return 0, "", nil
+}
+
+func (m *fakeModeration) RejectReview(_ context.Context, _, _ int64) error {
+	return nil
+}
+
 func (m *fakeModeration) ListRecentActivity(_ context.Context, limit int) ([]moderation.Activity, error) {
 	if len(m.activity) > limit {
 		return m.activity[:limit], nil
@@ -964,8 +995,11 @@ func TestSubmitAnonymousValidationCSRFHoneypotAndRateLimit(t *testing.T) {
 	}
 	recDup := httptest.NewRecorder()
 	router.ServeHTTP(recDup, reqDup)
-	if recDup.Code != http.StatusConflict {
-		t.Fatalf("duplicate external work status = %d, want 409", recDup.Code)
+	if recDup.Code != http.StatusSeeOther {
+		t.Fatalf("duplicate external work status = %d, want 303 redirect", recDup.Code)
+	}
+	if loc := recDup.Header().Get("Location"); !strings.Contains(loc, "/work/attack-on-titan-3?exists=1#reviews") {
+		t.Fatalf("duplicate external work location = %q, want existing work page", loc)
 	}
 
 	// 6. Rate limiting -> 429 Too Many Requests

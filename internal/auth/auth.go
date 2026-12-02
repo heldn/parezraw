@@ -199,7 +199,7 @@ func (s *Store) ensurePool() error {
 	return nil
 }
 
-// CreateUser inserts a new helper or admin user with an Argon2id password hash.
+// CreateUser inserts a new helper, moderator or admin user with an Argon2id password hash.
 func (s *Store) CreateUser(ctx context.Context, username, displayName, email, password, role string) (*User, error) {
 	normUsername, err := NormalizeUsername(username)
 	if err != nil {
@@ -213,7 +213,7 @@ func (s *Store) CreateUser(ctx context.Context, username, displayName, email, pa
 	if email == "" || !strings.Contains(email, "@") || strings.ContainsAny(email, " \t\r\n") || password == "" {
 		return nil, errors.New("valid email and password are required")
 	}
-	if role != "helper" && role != "admin" {
+	if role != "helper" && role != "moderator" && role != "admin" {
 		return nil, fmt.Errorf("invalid role %q", role)
 	}
 	if err := s.ensurePool(); err != nil {

@@ -61,6 +61,7 @@ var adminIcons = struct {
 type adminCounts struct {
 	PendingSubmissions int
 	PendingReports     int
+	PendingReviews     int
 	Featured           int
 }
 
@@ -93,6 +94,7 @@ type adminPageView struct {
 	Sub            *moderation.Submission
 	Queue          []adminQueueItem
 	Reports        []moderation.Report
+	Reviews        []moderation.Review
 	Featured       []catalog.Work
 	Flags          []catalog.GuideFlag
 	Settings       []settings.SettingView
@@ -144,6 +146,9 @@ func (s *server) adminSectionCounts(r *http.Request) (c adminCounts, err error) 
 			return c, err
 		}
 		if c.PendingReports, err = s.deps.Moderation.CountPendingReports(ctx); err != nil {
+			return c, err
+		}
+		if c.PendingReviews, err = s.deps.Moderation.CountPendingReviews(ctx); err != nil {
 			return c, err
 		}
 	}
@@ -224,7 +229,9 @@ func (s *server) handleAdminQueue(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tab := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("tab")))
-	if tab != "reports" {
+	switch tab {
+	case "reports", "reviews":
+	default:
 		tab = "submissions" // unknown or empty tabs fall back to submissions
 	}
 	view := s.adminViewData(r, "queue", counts)
@@ -261,6 +268,13 @@ func (s *server) handleAdminQueue(w http.ResponseWriter, r *http.Request) {
 			}
 			view.Queue = append(view.Queue, item)
 		}
+	} else if tab == "reviews" {
+		reviews, err := s.deps.Moderation.ListPendingReviews(r.Context(), 50)
+		if err != nil {
+			s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
+			return
+		}
+		view.Reviews = reviews
 	} else {
 		reports, err := s.deps.Moderation.ListPendingReports(r.Context(), 50)
 		if err != nil {

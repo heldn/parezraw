@@ -40,6 +40,7 @@ type CatalogService interface {
 	ListFeatured(ctx context.Context, limit int) ([]catalog.Work, error)
 	GetBySlug(ctx context.Context, slug string) (*catalog.Work, error)
 	GetByID(ctx context.Context, id int64) (*catalog.Work, error)
+	GetByExternal(ctx context.Context, source, externalID string) (*catalog.Work, error)
 	ListGuideFlags(ctx context.Context, includeInactive bool) ([]catalog.GuideFlag, error)
 	SetPosterPath(ctx context.Context, workID int64, posterPath string) error
 	SetFeatured(ctx context.Context, workID int64, featured bool, order int, kurdolphinURL string) error
@@ -64,6 +65,13 @@ type ModerationService interface {
 	CountPendingSubmissionsBefore(ctx context.Context, createdAt time.Time, id int64) (int, error)
 	ListLeaderboard(ctx context.Context, limit int) ([]moderation.HelperSummary, error)
 	GetHelperProfile(ctx context.Context, username string) (*moderation.HelperSummary, error)
+	UpsertReview(ctx context.Context, workID, userID int64, flags map[string]catalog.FlagEntry, note string) (int64, error)
+	GetReviewForUser(ctx context.Context, workID, userID int64) (*moderation.Review, error)
+	ListApprovedReviews(ctx context.Context, workID int64, limit int) ([]moderation.Review, error)
+	ListPendingReviews(ctx context.Context, limit int) ([]moderation.Review, error)
+	CountPendingReviews(ctx context.Context) (int, error)
+	ApproveReview(ctx context.Context, reviewID, adminUserID int64) (workID int64, slug string, err error)
+	RejectReview(ctx context.Context, reviewID, adminUserID int64) error
 }
 
 // MetadataService abstracts external metadata lookup and optional draft translation.

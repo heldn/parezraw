@@ -114,6 +114,34 @@ func (m *adminFakeModeration) CountPendingReports(_ context.Context) (int, error
 	return len(m.pendingReports), nil
 }
 
+func (m *adminFakeModeration) CountPendingReviews(_ context.Context) (int, error) {
+	return 0, nil
+}
+
+func (m *adminFakeModeration) ListPendingReviews(_ context.Context, _ int) ([]moderation.Review, error) {
+	return nil, nil
+}
+
+func (m *adminFakeModeration) UpsertReview(_ context.Context, _, _ int64, _ map[string]catalog.FlagEntry, _ string) (int64, error) {
+	return 0, nil
+}
+
+func (m *adminFakeModeration) GetReviewForUser(_ context.Context, _, _ int64) (*moderation.Review, error) {
+	return nil, moderation.ErrNotFound
+}
+
+func (m *adminFakeModeration) ListApprovedReviews(_ context.Context, _ int64, _ int) ([]moderation.Review, error) {
+	return nil, nil
+}
+
+func (m *adminFakeModeration) ApproveReview(_ context.Context, _, _ int64) (int64, string, error) {
+	return 0, "", nil
+}
+
+func (m *adminFakeModeration) RejectReview(_ context.Context, _, _ int64) error {
+	return nil
+}
+
 func (m *adminFakeModeration) ListPendingSubmissions(_ context.Context, _ int) ([]moderation.Submission, error) {
 	return m.pendingSubs, nil
 }
@@ -441,6 +469,16 @@ func adminPostForm(t *testing.T, f *adminFixtures, path string, form url.Values,
 func (f *fakeCatalog) GetByID(_ context.Context, id int64) (*catalog.Work, error) {
 	for i := range f.works {
 		if f.works[i].ID == id {
+			cp := f.works[i]
+			return &cp, nil
+		}
+	}
+	return nil, catalog.ErrNotFound
+}
+
+func (f *fakeCatalog) GetByExternal(_ context.Context, source, externalID string) (*catalog.Work, error) {
+	for i := range f.works {
+		if f.works[i].ExternalSource == source && f.works[i].ExternalID == externalID && f.works[i].Status == "approved" {
 			cp := f.works[i]
 			return &cp, nil
 		}
