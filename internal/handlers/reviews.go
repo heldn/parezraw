@@ -153,6 +153,7 @@ func (s *server) handleAdminApproveReview(w http.ResponseWriter, r *http.Request
 		case errors.Is(err, moderation.ErrNotPending):
 			s.renderError(w, r, http.StatusConflict, s.t(r, "error.bad_request"))
 		default:
+			log.Printf("approving review %d: %v", id, err)
 			s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		}
 		return
@@ -177,6 +178,7 @@ func (s *server) handleAdminRejectReview(w http.ResponseWriter, r *http.Request)
 		case errors.Is(err, moderation.ErrNotPending):
 			s.renderError(w, r, http.StatusConflict, s.t(r, "error.bad_request"))
 		default:
+			log.Printf("rejecting review %d: %v", id, err)
 			s.renderError(w, r, http.StatusInternalServerError, s.t(r, "error.internal"))
 		}
 		return
